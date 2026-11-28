@@ -5,27 +5,36 @@ import { useNotifications, type TransactionNotice } from '../context/Notificatio
 import { notificationService } from '../services/notificationService';
 import { formatDateTime } from '../utils/format';
 
-function noticeState(item: TransactionNotice): { label: string; className: string } {
-  if (!item.isRead) return { label: 'Unread', className: 'bg-brand-600 text-white' };
-  return { label: 'Read', className: 'bg-stone-200 text-stone-700' };
+function kindLabel(kind: TransactionNotice['kind']) {
+  if (kind === 'order') return 'Order update';
+  if (kind === 'support') return 'Support';
+  return 'Update';
 }
 
 function actionForNotice(item: TransactionNotice): { label: string; hint: string } | null {
   const text = `${item.title} ${item.body}`.toLowerCase();
   if (text.includes('confirm receipt') || text.includes('confirm when received') || text.includes('awaiting buyer confirmation')) {
-    return { label: item.orderCode ? `Open order ${item.orderCode} to confirm` : 'Confirm delivery', hint: 'Action needed: confirm you received the livestock, or report a problem.' };
+    return { label: item.orderCode ? `Open order ${item.orderCode}` : 'Confirm delivery', hint: 'Confirm you received the livestock, or report a problem if something is wrong.' };
   }
   if (text.includes('set delivery time') || text.includes('set how many days') || text.includes('start preparing')) {
-    return { label: item.orderCode ? `Open order ${item.orderCode} to set delivery` : 'Set delivery time', hint: 'Action needed: tell the buyer how many days delivery will take.' };
+    return { label: item.orderCode ? `Open order ${item.orderCode}` : 'Set delivery time', hint: 'Tell the buyer how many days delivery will take.' };
   }
-  if (text.includes('awaiting admin payout') || text.includes('review and pay')) {
-    return { label: item.orderCode ? `Review payout for ${item.orderCode}` : 'Review payout', hint: 'Action needed: review and process the farmer payout.' };
+  if (text.includes('awaiting admin payout') || text.includes('review and pay') || text.includes('payout reminder')) {
+    return { label: item.orderCode ? `Review order ${item.orderCode}` : 'Review payout', hint: 'Review the order and process the farmer payout when ready.' };
   }
   if (text.includes('dispute') || text.includes('report a problem')) {
-    return { label: item.orderCode ? `Open order ${item.orderCode}` : 'View details', hint: 'Review this update and take action if needed.' };
+    return { label: item.orderCode ? `Open order ${item.orderCode}` : 'View details', hint: 'Review this update and take the needed action.' };
   }
   if (item.link || item.orderId) return { label: item.orderCode ? `Open order ${item.orderCode}` : 'View details', hint: '' };
   return null;
+}
+
+function TrashIcon({ className = 'size-4' }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" className={className} aria-hidden="true">
+      <path d="M3 6h18" /><path d="M8 6V4h8v2" /><path d="M19 6l-1 14H6L5 6" /><path d="M10 11v6M14 11v6" />
+    </svg>
+  );
 }
 
 function NoticeRow({
@@ -41,69 +50,79 @@ function NoticeRow({
 }) {
   const targetUrl = item.link || (item.orderId ? `/orders/${item.orderId}` : null);
   const action = actionForNotice(item);
-  const state = noticeState(item);
   const timeLabel = item.createdAt ? formatDateTime(item.createdAt) : '';
+  const sender = item.senderName || kindLabel(item.kind);
 
   return (
-    <li className={`border-b border-stone-200 last:border-b-0 ${!item.isRead ? 'bg-brand-50/40' : 'bg-white'}`}>
-      <div className="flex items-start gap-3 px-4 py-3 sm:px-5">
+    <li className={`group relative border-b border-stone-100 last:border-b-0 ${!item.isRead ? 'bg-brand-50/30' : 'bg-white'} ${open ? 'bg-stone-50/60' : ''}`}>
+      <div className="flex items-start gap-3 px-4 py-3.5 sm:px-5">
         <button
           type="button"
           onClick={onToggle}
-          className="flex min-w-0 flex-1 items-start gap-3 text-left transition hover:opacity-90"
+          className="mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-full"
+          aria-label={open ? 'Collapse notification' : 'Open notification'}
         >
-          <span className="mt-2 flex size-2 shrink-0" aria-hidden="true">
-            <span className={`size-2 rounded-full ${item.isRead ? 'bg-transparent' : 'bg-brand-600'}`} />
-          </span>
+          <span className={`size-2.5 rounded-full ${item.isRead ? 'bg-stone-200' : 'bg-brand-600'}`} />
+        </button>
 
-          <div className="min-w-0 flex-1">
-            <div className="flex items-start justify-between gap-3">
-              <div className="min-w-0">
-                <p className={`truncate text-sm ${item.isRead ? 'font-medium text-ink-800' : 'font-semibold text-ink-950'}`}>
-                  {item.senderName || (item.kind === 'support' ? 'Support' : item.kind === 'order' ? 'Order update' : 'Update')}
-                </p>
-                <p className={`truncate text-sm ${item.isRead ? 'text-ink-700' : 'font-medium text-ink-900'}`}>{item.title}</p>
+        <button type="button" onClick={onToggle} className="min-w-0 flex-1 text-left">
+          <div className="flex flex-col gap-1 sm:flex-row sm:items-start sm:justify-between sm:gap-4">
+            <div className="min-w-0 flex-1">
+              <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                <p className={`truncate text-sm ${item.isRead ? 'font-medium text-ink-700' : 'font-semibold text-ink-950'}`}>{sender}</p>
+                <span className="hidden text-stone-300 sm:inline">•</span>
+                <span className="text-xs text-ink-400">{kindLabel(item.kind)}</span>
+                {!item.isRead ? <span className="rounded-full bg-brand-50 px-2 py-0.5 text-[10px] font-semibold text-brand-700 ring-1 ring-brand-100">Unread</span> : null}
               </div>
-              <div className="flex shrink-0 flex-col items-end gap-1">
-                {timeLabel ? <span className="text-[11px] text-ink-500">{timeLabel}</span> : null}
-                <span className={`rounded px-1.5 py-0.5 text-[10px] font-semibold ${state.className}`}>{state.label}</span>
-              </div>
+              <p className={`mt-0.5 truncate text-sm ${item.isRead ? 'text-ink-800' : 'font-medium text-ink-900'}`}>{item.title}</p>
+              {!open ? <p className="mt-0.5 truncate text-sm text-ink-500">{item.body}</p> : null}
             </div>
-            {!open ? <p className="mt-1 truncate text-sm text-ink-500">{item.body}</p> : null}
+            <div className="flex shrink-0 items-center gap-3 sm:flex-col sm:items-end sm:gap-1">
+              {timeLabel ? <span className="text-xs text-ink-400">{timeLabel}</span> : null}
+            </div>
           </div>
         </button>
 
         <button
           type="button"
           onClick={onDelete}
-          className="shrink-0 rounded-md px-2 py-1 text-xs font-medium text-ink-400 transition hover:bg-rose-50 hover:text-rose-700"
+          className="mt-0.5 shrink-0 rounded-lg p-2 text-ink-400 transition hover:bg-rose-50 hover:text-rose-600 sm:opacity-0 sm:group-hover:opacity-100 sm:focus:opacity-100"
           aria-label="Delete notification"
-          title="Delete"
+          title="Delete notification"
         >
-          Delete
+          <TrashIcon />
         </button>
       </div>
 
       {open ? (
-        <div className="border-t border-stone-100 bg-stone-50/70 px-4 py-4 sm:px-5 sm:pl-11">
-          <div className="flex flex-wrap items-center gap-2 text-xs text-ink-500">
-            <span className="rounded bg-white px-2 py-1 ring-1 ring-stone-200">{item.kind === 'order' ? 'Order' : item.kind === 'support' ? 'Support' : 'Update'}</span>
-            <span className="rounded bg-white px-2 py-1 ring-1 ring-stone-200">{state.label}</span>
-            {item.senderName ? <span>From: {item.senderName}</span> : null}
-          </div>
-          <p className="mt-3 whitespace-pre-wrap text-sm leading-relaxed text-ink-700">{item.body}</p>
-
-          {action?.hint ? (
-            <div className="mt-4 rounded-xl bg-amber-50 px-3 py-2 text-sm text-amber-900 ring-1 ring-amber-200">
-              <span className="font-semibold">What to do: </span>{action.hint}
+        <div className="px-4 pb-4 sm:px-5 sm:pl-[4.5rem]">
+          <div className="rounded-2xl border border-stone-200 bg-white p-4 shadow-sm">
+            <div className="flex flex-wrap items-center gap-2 text-xs text-ink-500">
+              <span className="rounded-full bg-stone-100 px-2.5 py-1 font-medium text-stone-700">{kindLabel(item.kind)}</span>
+              <span className={`rounded-full px-2.5 py-1 font-medium ${item.isRead ? 'bg-stone-100 text-stone-600' : 'bg-brand-50 text-brand-700'}`}>{item.isRead ? 'Read' : 'Unread'}</span>
+              {item.senderName ? <span className="text-ink-400">From {item.senderName}</span> : null}
+              {timeLabel ? <span className="text-ink-400">· {timeLabel}</span> : null}
             </div>
-          ) : null}
 
-          {targetUrl && action ? (
-            <Link to={targetUrl} className="mt-4 inline-flex rounded-lg bg-brand-700 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-brand-800">
-              {action.label}
-            </Link>
-          ) : null}
+            <p className="mt-3 whitespace-pre-wrap text-[15px] leading-relaxed text-ink-700">{item.body}</p>
+
+            {action?.hint ? (
+              <div className="mt-4 flex gap-3 rounded-xl bg-amber-50 px-3.5 py-3 ring-1 ring-amber-100">
+                <span className="mt-0.5 text-amber-600" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" className="size-4"><circle cx="12" cy="12" r="9" /><path d="M12 8v4l3 2" /></svg>
+                </span>
+                <p className="text-sm text-amber-900"><span className="font-semibold">Action needed: </span>{action.hint}</p>
+              </div>
+            ) : null}
+
+            {targetUrl && action ? (
+              <div className="mt-4 flex flex-wrap gap-2">
+                <Link to={targetUrl} className="inline-flex items-center justify-center rounded-xl bg-brand-700 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-brand-800">
+                  {action.label}
+                </Link>
+              </div>
+            ) : null}
+          </div>
         </div>
       ) : null}
     </li>
@@ -129,30 +148,24 @@ function NoticeSection({
 }) {
   const unread = items.filter((i) => !i.isRead).length;
   return (
-    <section className="overflow-hidden rounded-xl bg-white ring-1 ring-stone-200 shadow-card">
-      <div className="flex flex-wrap items-start justify-between gap-3 border-b border-stone-200 px-4 py-4 sm:px-5">
+    <section className="overflow-hidden rounded-2xl border border-stone-200 bg-white shadow-sm">
+      <div className="flex flex-wrap items-start justify-between gap-3 border-b border-stone-100 px-4 py-4 sm:px-5">
         <div>
-          <h2 className="text-base font-semibold text-ink-900">{title}</h2>
+          <div className="flex items-center gap-2">
+            <h2 className="text-base font-semibold text-ink-900">{title}</h2>
+            {unread > 0 ? <span className="rounded-full bg-brand-600 px-2 py-0.5 text-[11px] font-semibold text-white">{unread}</span> : null}
+          </div>
           <p className="mt-0.5 text-sm text-ink-500">{description}</p>
         </div>
-        <div className="flex items-center gap-2 text-xs">
-          {unread > 0 ? <span className="rounded bg-brand-100 px-2 py-1 font-semibold text-brand-800">{unread} unread</span> : <span className="rounded bg-stone-100 px-2 py-1 text-stone-600">All read</span>}
-        </div>
+        <span className="text-xs text-ink-400">{items.length} {items.length === 1 ? 'message' : 'messages'}</span>
       </div>
       {items.length === 0 ? (
-        <p className="px-4 py-6 text-sm text-ink-500 sm:px-5">{empty}</p>
+        <div className="px-4 py-10 text-center sm:px-5">
+          <p className="text-sm font-medium text-ink-600">{empty}</p>
+          <p className="mt-1 text-sm text-ink-400">New updates will appear here.</p>
+        </div>
       ) : (
-        <ul>
-          {items.map((item) => (
-            <NoticeRow
-              key={item.id}
-              item={item}
-              open={openId === item.id}
-              onToggle={() => onOpen(item.id)}
-              onDelete={() => onDelete(item.id)}
-            />
-          ))}
-        </ul>
+        <ul>{items.map((item) => <NoticeRow key={item.id} item={item} open={openId === item.id} onToggle={() => onOpen(item.id)} onDelete={() => onDelete(item.id)} />)}</ul>
       )}
     </section>
   );
@@ -173,6 +186,7 @@ export function NotificationsPage() {
 
   const orderNotices = useMemo(() => notices.filter((n) => n.kind === 'order'), [notices]);
   const supportNotices = useMemo(() => notices.filter((n) => n.kind !== 'order'), [notices]);
+  const totalUnread = unreadMessages + unreadNotices;
 
   function handleOpen(id: string) {
     const next = openId === id ? null : id;
@@ -200,57 +214,71 @@ export function NotificationsPage() {
 
   return (
     <div className="page-shell py-8 sm:py-10">
-      <header className="flex flex-wrap items-end justify-between gap-3 border-b border-stone-200 pb-4">
+      <header className="mb-6 flex flex-col gap-4 border-b border-stone-200 pb-6 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <p className="text-xs font-semibold uppercase tracking-[0.18em] text-brand-700">Inbox</p>
-          <h1 className="mt-1 text-2xl font-bold text-ink-900">Notifications</h1>
-          <p className="mt-1 text-sm text-ink-500">Messages, order updates, and actions you need to take.</p>
+          <div className="mt-1 flex items-center gap-3">
+            <h1 className="text-2xl font-bold tracking-tight text-ink-950 sm:text-3xl">Notifications</h1>
+            {totalUnread > 0 ? <span className="rounded-full bg-brand-600 px-2.5 py-1 text-xs font-semibold text-white">{totalUnread} new</span> : null}
+          </div>
+          <p className="mt-2 text-sm text-ink-500">Your messages, order updates, and actions in one place.</p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           {unreadNotices > 0 ? (
-            <button type="button" onClick={() => void markAllRead()} className="rounded-lg px-3 py-2 text-sm font-semibold text-brand-700 ring-1 ring-inset ring-brand-200 hover:bg-brand-50">
-              Mark all read
+            <button type="button" onClick={() => void markAllRead()} className="rounded-xl border border-stone-200 bg-white px-4 py-2 text-sm font-medium text-ink-700 transition hover:bg-stone-50">
+              Mark all as read
             </button>
           ) : null}
-          <button type="button" onClick={() => void refresh()} className="rounded-lg px-3 py-2 text-sm font-semibold text-ink-700 ring-1 ring-inset ring-stone-300 hover:bg-stone-50">
+          <button type="button" onClick={() => void refresh()} className="rounded-xl border border-stone-200 bg-white px-4 py-2 text-sm font-medium text-ink-700 transition hover:bg-stone-50">
             Refresh
           </button>
         </div>
       </header>
 
       {pushStatus === 'default' || pushStatus === 'granted' ? (
-        <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl bg-brand-50 px-4 py-3 ring-1 ring-brand-200">
-          <div>
-            <p className="text-sm font-semibold text-brand-900">Turn on device notifications</p>
-            <p className="text-sm text-brand-800">Get alerts for messages and order updates.</p>
+        <div className="mb-6 flex flex-col gap-3 rounded-2xl border border-brand-100 bg-brand-50/50 px-4 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-5">
+          <div className="flex items-start gap-3">
+            <div className="mt-0.5 grid size-9 shrink-0 place-items-center rounded-xl bg-brand-100 text-brand-700">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" className="size-5"><path d="M15 17h5l-1.4-1.4A2 2 0 0 1 18 14.2V11a6 6 0 1 0-12 0v3.2c0 .53-.21 1.04-.6 1.4L4 17h5" /><path d="M9 17a3 3 0 0 0 6 0" /></svg>
+            </div>
+            <div>
+              <p className="text-sm font-semibold text-ink-900">Enable device notifications</p>
+              <p className="text-sm text-ink-500">Get notified when you receive messages or important order updates.</p>
+            </div>
           </div>
-          <button type="button" onClick={() => void handleEnablePush()} disabled={pushBusy} className="rounded-lg bg-brand-700 px-4 py-2 text-sm font-semibold text-white hover:bg-brand-800 disabled:opacity-60">
-            {pushBusy ? 'Enabling...' : 'Enable'}
+          <button type="button" onClick={() => void handleEnablePush()} disabled={pushBusy} className="rounded-xl bg-brand-700 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-brand-800 disabled:opacity-60">
+            {pushBusy ? 'Enabling...' : 'Enable notifications'}
           </button>
         </div>
       ) : null}
       {pushStatus === 'subscribed' ? (
-        <div className="mt-4 rounded-xl bg-stone-50 px-4 py-3 text-sm text-stone-700 ring-1 ring-stone-200">Device notifications are on.</div>
+        <div className="mb-6 rounded-2xl border border-emerald-100 bg-emerald-50/50 px-4 py-3 text-sm text-emerald-800 sm:px-5">Device notifications are enabled for this device.</div>
       ) : null}
       {pushStatus === 'denied' ? (
-        <div className="mt-4 rounded-xl bg-amber-50 px-4 py-3 text-sm text-amber-900 ring-1 ring-amber-200">Notifications are blocked in browser settings. Allow them to receive alerts.</div>
+        <div className="mb-6 rounded-2xl border border-amber-100 bg-amber-50/50 px-4 py-3 text-sm text-amber-900 sm:px-5">Browser notifications are blocked. Allow notifications in your browser settings to receive alerts.</div>
       ) : null}
 
-      <div className="mt-6 space-y-4">
+      <div className="space-y-6">
         {user?.role !== 'admin' ? (
-          <section className="overflow-hidden rounded-xl bg-white ring-1 ring-stone-200 shadow-card">
-            <div className="flex items-start justify-between gap-3 border-b border-stone-200 px-4 py-4 sm:px-5">
+          <section className="overflow-hidden rounded-2xl border border-stone-200 bg-white shadow-sm">
+            <div className="flex flex-wrap items-start justify-between gap-3 border-b border-stone-100 px-4 py-4 sm:px-5">
               <div>
-                <h2 className="text-base font-semibold text-ink-900">Messages</h2>
-                <p className="mt-0.5 text-sm text-ink-500">Chats with buyers and farmers.</p>
+                <div className="flex items-center gap-2">
+                  <h2 className="text-base font-semibold text-ink-900">Messages</h2>
+                  {unreadMessages > 0 ? <span className="rounded-full bg-brand-600 px-2 py-0.5 text-[11px] font-semibold text-white">{unreadMessages}</span> : null}
+                </div>
+                <p className="mt-0.5 text-sm text-ink-500">Conversations with buyers and farmers.</p>
               </div>
-              {unreadMessages > 0 ? <span className="rounded bg-brand-100 px-2 py-1 text-xs font-semibold text-brand-800">{unreadMessages} unread</span> : <span className="rounded bg-stone-100 px-2 py-1 text-xs text-stone-600">All read</span>}
+              <span className="text-xs text-ink-400">{messages.length} {messages.length === 1 ? 'conversation' : 'conversations'}</span>
             </div>
 
             {loading && messages.length === 0 ? (
-              <p className="px-4 py-6 text-sm text-ink-500 sm:px-5">Loading messages…</p>
+              <div className="px-4 py-10 text-center text-sm text-ink-500 sm:px-5">Loading messages…</div>
             ) : messages.length === 0 ? (
-              <p className="px-4 py-6 text-sm text-ink-500 sm:px-5">No conversations yet.</p>
+              <div className="px-4 py-10 text-center sm:px-5">
+                <p className="text-sm font-medium text-ink-600">No conversations yet</p>
+                <p className="mt-1 text-sm text-ink-400">When you message a buyer or farmer, it will appear here.</p>
+              </div>
             ) : (
               <ul>
                 {messages.map((thread) => {
@@ -258,23 +286,26 @@ export function NotificationsPage() {
                   const href = isListing ? `/marketplace/${thread.listingId}?thread=${thread.id}` : `/orders/${thread.orderId}`;
                   const title = isListing ? 'Listing inquiry' : `Order ${thread.orderCode ?? thread.orderId?.slice(-6) ?? ''}`;
                   return (
-                    <li key={thread.id} className={`border-b border-stone-200 last:border-b-0 ${thread.unread > 0 ? 'bg-brand-50/40' : 'bg-white'}`}>
-                      <Link to={href} className="flex items-start gap-3 px-4 py-3 transition hover:bg-stone-50 sm:px-5">
-                        <span className={`mt-2 size-2 shrink-0 rounded-full ${thread.unread > 0 ? 'bg-brand-600' : 'bg-transparent'}`} aria-hidden="true" />
+                    <li key={thread.id} className={`border-b border-stone-100 last:border-b-0 ${thread.unread > 0 ? 'bg-brand-50/30' : 'bg-white'}`}>
+                      <Link to={href} className="group flex items-start gap-3 px-4 py-3.5 transition hover:bg-stone-50/70 sm:px-5">
+                        <span className="mt-1 flex size-8 shrink-0 items-center justify-center rounded-full">
+                          <span className={`size-2.5 rounded-full ${thread.unread > 0 ? 'bg-brand-600' : 'bg-stone-200'}`} aria-hidden="true" />
+                        </span>
                         <div className="min-w-0 flex-1">
-                          <div className="flex items-start justify-between gap-3">
+                          <div className="flex flex-col gap-1 sm:flex-row sm:items-start sm:justify-between sm:gap-4">
                             <div className="min-w-0">
-                              <p className={`truncate text-sm ${thread.unread > 0 ? 'font-semibold text-ink-950' : 'font-medium text-ink-800'}`}>{title}</p>
-                              <p className="truncate text-sm text-ink-600">{thread.lastMessageBody || 'Open conversation'}</p>
+                              <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                                <p className={`truncate text-sm ${thread.unread > 0 ? 'font-semibold text-ink-950' : 'font-medium text-ink-700'}`}>{title}</p>
+                                {thread.unread > 0 ? <span className="rounded-full bg-brand-50 px-2 py-0.5 text-[10px] font-semibold text-brand-700 ring-1 ring-brand-100">Unread</span> : null}
+                              </div>
+                              <p className="mt-0.5 truncate text-sm text-ink-500">{thread.lastMessageBody || 'Open conversation'}</p>
                             </div>
-                            <div className="flex shrink-0 flex-col items-end gap-1">
-                              {thread.lastMessageAt ? <span className="text-[11px] text-ink-500">{formatDateTime(thread.lastMessageAt)}</span> : null}
-                              <span className={`rounded px-1.5 py-0.5 text-[10px] font-semibold ${thread.unread > 0 ? 'bg-brand-600 text-white' : 'bg-stone-200 text-stone-700'}`}>
-                                {thread.unread > 0 ? 'Unread' : 'Read'}
-                              </span>
-                            </div>
+                            <div className="shrink-0 text-xs text-ink-400">{thread.lastMessageAt ? formatDateTime(thread.lastMessageAt) : ''}</div>
                           </div>
                         </div>
+                        <span className="mt-1 shrink-0 text-ink-300 transition group-hover:text-brand-600" aria-hidden="true">
+                          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" className="size-4"><path d="M9 6l6 6-6 6" /></svg>
+                        </span>
                       </Link>
                     </li>
                   );
@@ -288,7 +319,7 @@ export function NotificationsPage() {
           title="Order updates"
           description="Payment, delivery, confirmation, and payout updates."
           items={orderNotices}
-          empty="No order updates yet."
+          empty="No order updates yet"
           openId={openId}
           onOpen={handleOpen}
           onDelete={handleDelete}
@@ -296,9 +327,9 @@ export function NotificationsPage() {
 
         <NoticeSection
           title="Support & admin messages"
-          description="Replies from Admin Halallivestock and customer messages."
+          description="Replies and messages from Admin Halallivestock and customer support."
           items={supportNotices}
-          empty="No support messages yet."
+          empty="No support messages yet"
           openId={openId}
           onOpen={handleOpen}
           onDelete={handleDelete}
