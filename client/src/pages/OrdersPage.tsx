@@ -14,8 +14,13 @@ const FILTERS: (OrderStatus | 'all')[] = [
   'funded',
   'preparing',
   'out_for_delivery',
+  'awaiting_buyer_confirmation',
+  'delivery_overdue',
   'confirmed',
+  'awaiting_farmer_payout',
+  'disputed',
   'completed',
+  'refunded',
   'cancelled',
 ];
 

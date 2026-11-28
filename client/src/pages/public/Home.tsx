@@ -37,7 +37,7 @@ const STEPS = [
   },
   {
     title: 'Inspect, then confirm receipt',
-    body: 'Once you check and count your stock, simply tap "Received" in the app. That confirmation releases the payout to the farmer.',
+    body: 'Once you check and count your stock, tap "Confirm Receipt" in the app. That confirmation releases the payout to the farmer.',
   },
 ];
 
@@ -113,7 +113,7 @@ export function HomePage() {
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div>
             <p className="eyebrow">What we list</p>
-            <h2 className="mt-2 text-3xl font-bold text-ink-900">Four kinds of stock, clearly separated</h2>
+            <h2 className="mt-2 text-3xl font-bold text-ink-900">Livestock, clearly separated</h2>
           </div>
           <p className="max-w-sm text-sm text-ink-500">
             Live livestock and processed products never sit in the same category, so nobody has to guess what they are

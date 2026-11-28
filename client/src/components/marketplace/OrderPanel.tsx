@@ -231,10 +231,10 @@ export function OrderPanel({ listing }: OrderPanelProps) {
       />
 
       <Button type="submit" size="lg" className="w-full" disabled={isSubmitting || units < 1}>
-        {isSubmitting ? 'Placing the order…' : 'Place order and pay'}
+        {isSubmitting ? 'Placing order…' : 'Place order'}
       </Button>
       <p className="text-center text-xs text-ink-500">
-        You choose the payment method on the next page. Nothing leaves your account until you do.
+        You’ll review this order and pay on the next page. Your money is held safely until you confirm delivery.
       </p>
     </form>
   );

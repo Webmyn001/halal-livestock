@@ -127,8 +127,12 @@ export function MarketplacePage() {
   const listings = result?.listings ?? [];
 
   // Buyers browse, farmers post. The CTA follows whoever is looking.
-  const sellTo = user?.role === 'farmer' ? '/farmer/post-livestock' : '/register';
-  const sellLabel = user?.role === 'farmer' ? 'Post your stock' : 'Sell your own stock';
+  const sellCta =
+    user?.role === 'farmer'
+      ? { to: '/farmer/post-livestock', label: 'Post your livestock' }
+      : !user
+        ? { to: '/register', label: 'Sell your livestock' }
+        : null;
 
   return (
     <div>
@@ -241,11 +245,13 @@ export function MarketplacePage() {
               ? 'Loading listings'
               : `${result?.total ?? 0} ${result?.total === 1 ? 'listing' : 'listings'}`}
           </p>
-          <Link to={sellTo}>
-            <Button variant="secondary" size="sm">
-              {sellLabel}
-            </Button>
-          </Link>
+          {sellCta ? (
+            <Link to={sellCta.to}>
+              <Button variant="secondary" size="sm">
+                {sellCta.label}
+              </Button>
+            </Link>
+          ) : null}
         </div>
 
         {isLoading ? (
@@ -274,9 +280,11 @@ export function MarketplacePage() {
                   Clear all filters
                 </Button>
               ) : null}
-              <Link to={sellTo}>
-                <Button>{sellLabel}</Button>
-              </Link>
+              {sellCta ? (
+                <Link to={sellCta.to}>
+                  <Button>{sellCta.label}</Button>
+                </Link>
+              ) : null}
             </div>
           </div>
         ) : (

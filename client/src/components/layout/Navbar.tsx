@@ -82,11 +82,7 @@ export function Navbar() {
             <>
               {bell}
               <Link to={dashboardPath(user.role)}>
-                <Button variant="secondary">
-                  <span className="hidden lg:inline">{user.fullName.split(' ')[0]}</span>
-                  <span className="lg:hidden">My</span>
-                  <span className="ml-1 text-ink-500">dashboard</span>
-                </Button>
+                <Button variant="secondary">Dashboard</Button>
               </Link>
               <Button variant="ghost" onClick={logout}>
                 Sign out
