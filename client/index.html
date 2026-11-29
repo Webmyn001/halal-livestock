@@ -30,9 +30,108 @@
       name="twitter:description"
       content="Buy sheep, goats, poultry and rabbits — live or halal-processed — directly from verified farmers in Ibadan, Oyo State, Nigeria."
     />
+    <style>
+      #app-splash {
+        position: fixed;
+        inset: 0;
+        z-index: 9999;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 20px;
+        background: linear-gradient(180deg, #14532d 0%, #0f4223 100%);
+        color: #fff;
+        transition: opacity 420ms ease, visibility 420ms ease;
+      }
+      #app-splash.hide {
+        opacity: 0;
+        visibility: hidden;
+        pointer-events: none;
+      }
+      #app-splash .splash-mark {
+        width: 88px;
+        height: 88px;
+        border-radius: 24px;
+        background: rgba(255,255,255,0.1);
+        display: grid;
+        place-items: center;
+        box-shadow: 0 20px 40px rgba(0,0,0,0.18);
+        padding: 10px;
+      }
+      #app-splash .splash-mark img {
+        width: 100%;
+        height: 100%;
+        object-fit: contain;
+        border-radius: 14px;
+      }
+      #app-splash .splash-name {
+        font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+        font-size: 1.5rem;
+        font-weight: 700;
+        letter-spacing: -0.02em;
+        margin: 0;
+      }
+      #app-splash .splash-tag {
+        font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+        font-size: 0.875rem;
+        color: rgba(255,255,255,0.78);
+        margin: -10px 0 0;
+      }
+      #app-splash .splash-bar {
+        width: 120px;
+        height: 3px;
+        border-radius: 999px;
+        background: rgba(255,255,255,0.18);
+        overflow: hidden;
+        margin-top: 8px;
+      }
+      #app-splash .splash-bar::after {
+        content: '';
+        display: block;
+        width: 45%;
+        height: 100%;
+        border-radius: 999px;
+        background: #d4a853;
+        animation: splash-load 1.4s ease-in-out infinite;
+      }
+      @keyframes splash-load {
+        0% { transform: translateX(-120%); }
+        100% { transform: translateX(320%); }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        #app-splash, #app-splash .splash-bar::after { animation: none !important; transition: none !important; }
+      }
+    </style>
   </head>
   <body>
+    <div id="app-splash" aria-label="Loading Halal Livestocks">
+      <div class="splash-mark">
+        <img src="/icons/icon-192.png" alt="" width="68" height="68" />
+      </div>
+      <p class="splash-name">Halal Livestocks</p>
+      <p class="splash-tag">Verified farmers. Honest prices.</p>
+      <div class="splash-bar" aria-hidden="true"></div>
+    </div>
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
+    <script>
+      (function () {
+        var splash = document.getElementById('app-splash');
+        if (!splash) return;
+        var start = Date.now();
+        var minMs = 3500;
+        function hide() {
+          var elapsed = Date.now() - start;
+          var wait = Math.max(0, minMs - elapsed);
+          setTimeout(function () {
+            splash.classList.add('hide');
+            setTimeout(function () { if (splash.parentNode) splash.remove(); }, 450);
+          }, wait);
+        }
+        if (document.readyState === 'complete') hide();
+        else window.addEventListener('load', hide, { once: true });
+      })();
+    </script>
   </body>
 </html>
