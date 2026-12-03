@@ -1,5 +1,5 @@
 import type { Request, Response } from 'express';
-import { Notification, toPublicNotification, type NotificationRole, type NotificationTone } from '../models/Notification';
+import { Notification, toPublicNotification, type NotificationRole } from '../models/Notification';
 import { createAppNotification } from '../services/appNotificationService';
 import { getPublicVapidKey, isPushConfigured, removePushSubscription, savePushSubscription } from '../services/pushService';
 import { User } from '../models/User';
@@ -7,6 +7,7 @@ import { ApiError } from '../utils/ApiError';
 import { sendSuccess } from '../utils/apiResponse';
 import { sendEmail } from '../services/notificationService';
 import { logger } from '../utils/logger';
+import { adminNotificationSchema, type AdminNotificationInput } from '../validation/adminSchemas';
 
 export async function listNotifications(req: Request, res: Response): Promise<void> {
   const userId = req.user!.userId;
@@ -85,98 +86,168 @@ export async function deleteNotification(req: Request, res: Response): Promise<v
   sendSuccess(res, { success: true });
 }
 
-export async function adminSendNotification(req: Request, res: Response): Promise<void> {
-  const { target, userId, role, title, message, tone = 'info', link } = req.body as {
-    target: 'user' | 'role' | 'all';
-    userId?: string;
-    role?: NotificationRole;
-    title: string;
-    message: string;
-    tone?: NotificationTone;
-    link?: string;
-  };
+type BroadcastRecipient = { email: string; fullName: string };
 
-  if (!title || !message) {
-    throw ApiError.badRequest('Please provide both a title and message');
-  }
+const EMAIL_BATCH_SIZE = 20;
 
-  let emailRecipients: Array<{ email: string; fullName: string }> = [];
+function escapeHtml(value: string): string {
+  return value.replace(/[&<>"']/g, (character) => {
+    const entities: Record<string, string> = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
+    return entities[character] ?? character;
+  });
+}
 
-  if (target === 'user') {
-    if (!userId) throw ApiError.badRequest('Select a user to message');
-    const user = await User.findById(userId).select('email fullName isActive').lean();
+function safeLink(value?: string): string | undefined {
+  const trimmed = value?.trim();
+  if (!trimmed) return undefined;
+  return trimmed.startsWith('/') || /^https?:\/\//i.test(trimmed) ? trimmed : undefined;
+}
+
+async function broadcastRecipients(input: {
+  target: 'user' | 'role' | 'all';
+  userId?: string;
+  role?: NotificationRole;
+}): Promise<BroadcastRecipient[]> {
+  if (input.target === 'user') {
+    const user = await User.findById(input.userId).select('email fullName isActive').lean();
     if (!user) throw ApiError.notFound('User not found');
-
-    await createAppNotification({
-      userId: String(user._id),
-      kind: 'support',
-      senderName: 'Admin Halallivestock',
-      title: title.trim(),
-      message: message.trim(),
-      tone,
-      link: link?.trim() || undefined,
-    });
-
-    if (user.isActive && user.email) {
-      emailRecipients.push({ email: user.email, fullName: user.fullName });
-    }
-  } else {
-    const targetRole = target === 'all' ? 'all' : (role || 'all');
-    await createAppNotification({
-      recipientRole: targetRole,
-      kind: 'support',
-      senderName: 'Admin Halallivestock',
-      title: title.trim(),
-      message: message.trim(),
-      tone,
-      link: link?.trim() || undefined,
-    });
-
-    const filter: Record<string, unknown> = { isActive: true };
-    if (targetRole !== 'all') filter.role = targetRole;
-
-    const users = await User.find(filter).select('email fullName').limit(500).lean();
-    emailRecipients = users.map((u) => ({ email: u.email, fullName: u.fullName }));
+    return user.isActive && user.email ? [{ email: user.email, fullName: user.fullName }] : [];
   }
 
-  // Deliver email to recipients in background
-  const emailSubject = `[Halal Livestocks] ${title.trim()}`;
-  const emailHtml = `
+  const filter: Record<string, unknown> = { isActive: true };
+  if (input.target === 'role' && input.role && input.role !== 'all') filter.role = input.role;
+
+  const recipients: BroadcastRecipient[] = [];
+  const batchSize = 500;
+  let skip = 0;
+  for (;;) {
+    const users = await User.find(filter)
+      .select('email fullName')
+      .sort({ _id: 1 })
+      .skip(skip)
+      .limit(batchSize)
+      .lean();
+    recipients.push(...users.map((user) => ({ email: user.email, fullName: user.fullName })));
+    if (users.length < batchSize) break;
+    skip += batchSize;
+  }
+  return recipients;
+}
+
+function broadcastEmailHtml(title: string, message: string, link?: string, firstName?: string): string {
+  const safeTitle = escapeHtml(title);
+  const safeMessage = escapeHtml(message);
+  const greeting = firstName ? `Hello ${escapeHtml(firstName)},` : 'Hello,';
+  const action = link
+    ? `<div style="margin-top: 24px;"><a href="${escapeHtml(link)}" style="background-color: #15803d; color: #ffffff; padding: 10px 20px; border-radius: 8px; text-decoration: none; font-weight: bold; display: inline-block;">Open in app</a></div>`
+    : '';
+
+  return `
     <div style="font-family: sans-serif; max-width: 600px; margin: 0 auto; color: #1c1917; line-height: 1.6;">
-      <h2 style="color: #14532d; margin-bottom: 16px;">${title.trim()}</h2>
-      <p style="white-space: pre-wrap; font-size: 15px; color: #44403c;">${message.trim()}</p>
-      ${link ? `<div style="margin-top: 24px;"><a href="${link}" style="background-color: #15803d; color: #ffffff; padding: 10px 20px; border-radius: 8px; text-decoration: none; font-weight: bold; display: inline-block;">Open in App</a></div>` : ''}
+      <p style="font-size: 15px; color: #44403c;">${greeting}</p>
+      <h2 style="color: #14532d; margin-bottom: 16px;">${safeTitle}</h2>
+      <p style="white-space: pre-wrap; font-size: 15px; color: #44403c;">${safeMessage}</p>
+      ${action}
       <hr style="margin-top: 32px; border: 0; border-top: 1px solid #e7e5e4;" />
       <p style="font-size: 12px; color: #78716c;">This is an official message from the Halal Livestocks administrative team.</p>
     </div>
   `;
+}
 
-  // Send emails with Promise.allSettled
-  Promise.allSettled(
-    emailRecipients.map((recipient) =>
-      sendEmail({
-        to: recipient.email,
-        subject: emailSubject,
-        text: `${title.trim()}\n\n${message.trim()}`,
-        html: emailHtml,
+async function dispatchBulkEmails(
+  recipients: BroadcastRecipient[],
+  subject: string,
+  text: string,
+  renderHtml: (firstName: string) => string
+): Promise<void> {
+  let failed = 0;
+  for (let index = 0; index < recipients.length; index += EMAIL_BATCH_SIZE) {
+    const batch = recipients.slice(index, index + EMAIL_BATCH_SIZE);
+    const results = await Promise.allSettled(
+      batch.map((recipient) => {
+        const firstName = recipient.fullName.trim().split(' ')[0] || '';
+        return sendEmail({ to: recipient.email, subject, text, html: renderHtml(firstName) });
       })
-    )
-  ).catch((err) => {
-    logger.error('Failed to dispatch notification emails', { error: err });
+    );
+    failed += results.filter((result) => result.status === 'rejected').length;
+  }
+  logger.info('Bulk email dispatch finished', { recipients: recipients.length, failed });
+}
+
+export async function adminSendNotification(req: Request, res: Response): Promise<void> {
+  const input = adminNotificationSchema.parse(req.body) as AdminNotificationInput;
+  const title = input.title.trim();
+  const message = input.message.trim();
+  const link = safeLink(input.link);
+  const wantsInApp = input.channel !== 'email';
+  const wantsEmail = input.channel !== 'in_app';
+
+  const recipients = wantsEmail ? await broadcastRecipients(input) : [];
+  const audience = wantsInApp
+    ? input.target === 'user'
+      ? 1
+      : recipients.length ||
+        (await User.countDocuments({
+          isActive: true,
+          ...(input.target === 'role' && input.role && input.role !== 'all' ? { role: input.role } : {}),
+        }))
+    : 0;
+
+  if (wantsInApp) {
+    if (input.target === 'user' && input.userId) {
+      await createAppNotification({
+        userId: input.userId,
+        kind: 'support',
+        senderName: 'Admin Halallivestock',
+        title,
+        message,
+        tone: input.tone,
+        link,
+      });
+    } else {
+      await createAppNotification({
+        recipientRole: input.target === 'all' ? 'all' : (input.role ?? 'all'),
+        kind: 'support',
+        senderName: 'Admin Halallivestock',
+        title,
+        message,
+        tone: input.tone,
+        link,
+      });
+    }
+  }
+
+  if (wantsEmail && recipients.length > 0) {
+    const subject = `[Halal Livestocks] ${title}`;
+    const text = `${title}\n\n${message}${link ? `\n\nOpen in app: ${link}` : ''}`;
+    void dispatchBulkEmails(recipients, subject, text, (firstName) => broadcastEmailHtml(title, message, link, firstName)).catch((err) => {
+      logger.error('Bulk email dispatch failed', err instanceof Error ? err.message : String(err));
+    });
+  }
+
+  logger.info('Admin broadcast dispatched', {
+    target: input.target,
+    role: input.role,
+    channel: input.channel,
+    inAppAudience: audience,
+    emailRecipients: recipients.length,
   });
 
-  logger.info('Admin notification dispatched', {
-    target,
-    userId,
-    role,
-    title,
-    recipientCount: emailRecipients.length,
-  });
+  const countText = (value: number) => `${value} active user${value === 1 ? '' : 's'}`;
+  const resultMessage =
+    input.channel === 'email'
+      ? `Email queued for ${countText(recipients.length)}.`
+      : input.channel === 'both'
+        ? `Notification posted and email queued for ${countText(recipients.length)}.`
+        : `Notification posted to ${countText(audience)}.`;
 
   sendSuccess(res, {
     sent: true,
-    recipientsNotified: emailRecipients.length,
-    message: `Message sent to ${emailRecipients.length} user(s) and posted to their in-app alarm notification.`,
+    channel: input.channel,
+    inAppRecipients: audience,
+    emailRecipients: recipients.length,
+    recipientsNotified: Math.max(audience, recipients.length),
+    message: resultMessage,
   });
 }
 

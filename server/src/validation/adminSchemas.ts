@@ -35,12 +35,44 @@ export const moderateListingSchema = z.object({
 
 export const userListQuerySchema = z.object({
   role: z.enum(['buyer', 'farmer', 'driver', 'admin']).optional(),
+  verification: z
+    .enum(['all', 'active', 'inactive', 'email_verified', 'email_unverified', 'kyc_approved', 'kyc_submitted', 'kyc_rejected'])
+    .optional(),
   q: z.string().trim().max(120).optional(),
   page: z.coerce.number().int().min(1).default(1),
   limit: z.coerce.number().int().min(1).max(50).default(20),
 });
 
+export const adminNotificationSchema = z
+  .object({
+    target: z.enum(['user', 'role', 'all']),
+    userId: z.string().trim().min(1).optional(),
+    role: z.enum(['buyer', 'farmer', 'admin', 'all']).optional(),
+    channel: z.enum(['in_app', 'email', 'both']).default('in_app'),
+    title: z.string().trim().min(5).max(150),
+    message: z.string().trim().min(5).max(2000),
+    tone: z.enum(['info', 'warning', 'success']).default('info'),
+    link: z
+      .string()
+      .trim()
+      .max(300)
+      .optional()
+      .refine((value) => !value || value.startsWith('/') || /^https?:\/\//i.test(value), {
+        message: 'Use a link that starts with / or https://',
+      }),
+  })
+  .superRefine((value, ctx) => {
+    if (value.target === 'user' && !value.userId) {
+      ctx.addIssue({ code: 'custom', path: ['userId'], message: 'Select a user to message' });
+    }
+    if (value.target === 'role' && !value.role) {
+      ctx.addIssue({ code: 'custom', path: ['role'], message: 'Choose a user group' });
+    }
+  });
+
 export type ReviewComplaintInput = z.infer<typeof reviewComplaintSchema>;
 export type ReviewKycInput = z.infer<typeof reviewKycSchema>;
 export type SettingsInput = z.infer<typeof settingsSchema>;
 export type UserListQuery = z.infer<typeof userListQuerySchema>;
+export type AdminNotificationInput = z.infer<typeof adminNotificationSchema>;
+

@@ -1,5 +1,7 @@
 import { Router } from 'express';
 import { verifyToken, requireRole } from '../middleware/auth';
+import { validateBody } from '../middleware/validate';
+import { adminNotificationSchema } from '../validation/adminSchemas';
 import {
   listNotifications,
   markNotificationsRead,
@@ -20,4 +22,4 @@ notificationRouter.delete('/in-app/:id', deleteNotification);
 notificationRouter.get('/push/public-key', getPushPublicKey);
 notificationRouter.post('/push/subscribe', subscribePush);
 notificationRouter.post('/push/unsubscribe', unsubscribePush);
-notificationRouter.post('/admin/send', requireRole('admin'), adminSendNotification);
+notificationRouter.post('/admin/send', requireRole('admin'), validateBody(adminNotificationSchema), adminSendNotification);

@@ -1,5 +1,26 @@
-import { useCallback, useEffect, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
+import {
+  FaArrowRight,
+  FaBell,
+  FaChartLine,
+  FaCircleCheck,
+  FaChevronLeft,
+  FaChevronRight,
+  FaClipboardList,
+  FaEnvelope,
+  FaEnvelopesBulk,
+  FaEnvelopeOpenText,
+  FaGear,
+  FaGaugeHigh,
+  FaMoneyBillWave,
+  FaPaperPlane,
+  FaScaleBalanced,
+  FaShieldHalved,
+  FaTractor,
+  FaUserCheck,
+  FaUsers,
+} from 'react-icons/fa6';
 import { Alert } from '../../components/common/Alert';
 import { Button, Spinner } from '../../components/common/Button';
 import { Input } from '../../components/common/Input';
@@ -7,7 +28,17 @@ import { Textarea } from '../../components/common/Textarea';
 import { ApiRequestError } from '../../services/apiClient';
 import { adminService, type ComplaintWithContact, type KycQueueEntry } from '../../services/adminService';
 import { notificationService } from '../../services/notificationService';
-import type { AdminCounts, Dispute, Order, PlatformInfo, Settlement, User } from '../../types';
+import type {
+  AdminCounts,
+  AdminUserCounts,
+  BroadcastChannel,
+  Dispute,
+  Order,
+  PlatformInfo,
+  Settlement,
+  User,
+  VisitorAnalytics,
+} from '../../types';
 import { CATEGORY_LABELS, STATUS_LABELS as COMPLAINT_STATUS_LABELS } from '../../utils/complaintMeta';
 import { formatDate, formatDateTime, formatNaira } from '../../utils/format';
 import { UNIT_LABELS } from '../../utils/listingMeta';
@@ -21,19 +52,35 @@ import {
   disputeStatusLabel,
 } from '../../utils/orderMeta';
 
-const TABS = ['Overview', 'Orders', 'Transactions & Payouts', 'Cases', 'Farms', 'Complaints', 'Send Message', 'Settings'] as const;
-type Tab = (typeof TABS)[number];
+const TAB_ITEMS = [
+  { id: 'Overview', label: 'Overview', hint: 'Live numbers', Icon: FaGaugeHigh, aliases: ['home'] },
+  { id: 'Users', label: 'Users', hint: 'Accounts & verification', Icon: FaUsers, aliases: ['accounts'] },
+  { id: 'Orders', label: 'Orders', hint: 'Market activity', Icon: FaClipboardList, aliases: [] },
+  { id: 'Transactions & Payouts', label: 'Payouts', hint: 'Money movement', Icon: FaMoneyBillWave, aliases: ['payouts', 'transactions'] },
+  { id: 'Cases', label: 'Cases', hint: 'Disputes', Icon: FaScaleBalanced, aliases: ['disputes'] },
+  { id: 'Farms', label: 'Farm verification', hint: 'KYC queue', Icon: FaTractor, aliases: ['verification', 'kyc'] },
+  { id: 'Complaints', label: 'Complaints', hint: 'Support inbox', Icon: FaEnvelopeOpenText, aliases: ['support'] },
+  { id: 'Send Message', label: 'Messages & Email', hint: 'Broadcast', Icon: FaPaperPlane, aliases: ['broadcast', 'messages', 'email'] },
+  { id: 'Settings', label: 'Settings', hint: 'Platform rules', Icon: FaGear, aliases: [] },
+] as const;
+
+type Tab = (typeof TAB_ITEMS)[number]['id'];
+
+function sameTab(value: string, candidate: string): boolean {
+  const normalize = (text: string) => text.toLowerCase().replace(/[\s_-]+/g, '');
+  return normalize(value) === normalize(candidate);
+}
 
 function tabFromQuery(value: string | null): Tab {
   if (!value) return 'Overview';
-  const normalized = value.toLowerCase().replace(/[\s_-]+/g, '');
-  const match = TABS.find((tab) => tab.toLowerCase().replace(/[\s_-]+/g, '') === normalized);
-  return match ?? 'Overview';
+  const match = TAB_ITEMS.find((item) => [item.id, item.label, ...item.aliases].some((candidate) => sameTab(value, candidate)));
+  return match?.id ?? 'Overview';
 }
 
 export function AdminConsolePage() {
   const [params] = useSearchParams();
   const [tab, setTab] = useState<Tab>(() => tabFromQuery(params.get('tab')));
+  const [messageRecipient, setMessageRecipient] = useState<User | null>(null);
 
   useEffect(() => {
     const requested = params.get('tab');
@@ -41,40 +88,62 @@ export function AdminConsolePage() {
   }, [params]);
 
   return (
-    <div className="page-shell py-10 sm:py-12">
-      <header>
-        <p className="eyebrow">Staff only</p>
-        <h1 className="mt-2 text-2xl font-bold text-ink-900 sm:text-3xl">Admin Console</h1>
-        <p className="mt-2 max-w-2xl text-sm leading-relaxed text-ink-500">
-          Full visibility of every order, payment, and user. Payouts only move when you approve them.
-        </p>
+    <div className="mx-auto w-full max-w-7xl px-5 pb-16 pt-10 sm:px-8 sm:pt-12">
+      <header className="flex flex-wrap items-end justify-between gap-5">
+        <div>
+          <p className="eyebrow">Staff only · Operations centre</p>
+          <h1 className="mt-2 text-2xl font-bold text-ink-900 sm:text-3xl">Admin Console</h1>
+          <p className="mt-2 max-w-2xl text-sm leading-relaxed text-ink-500">
+            One place to see users, orders, payouts and site traffic. Payouts only move when you approve them.
+          </p>
+        </div>
+        <div className="flex items-center gap-2 rounded-full bg-brand-50 px-4 py-2 text-xs font-semibold text-brand-700 ring-1 ring-inset ring-brand-100">
+          <span className="size-2 animate-pulse rounded-full bg-brand-500" aria-hidden="true" />
+          Live operations
+        </div>
       </header>
 
-      <div className="mt-7 flex gap-2 overflow-x-auto pb-1" role="tablist" aria-label="Admin sections">
-        {TABS.map((name) => (
-          <button
-            key={name}
-            type="button"
-            role="tab"
-            aria-selected={tab === name}
-            onClick={() => setTab(name)}
-            className={`shrink-0 rounded-full px-4 py-1.5 text-xs font-semibold transition ${
-              tab === name ? 'bg-brand-900 text-white' : 'bg-white text-ink-700 ring-1 ring-inset ring-stone-200 hover:ring-brand-300'
-            }`}
-          >
-            {name}
-          </button>
-        ))}
+      <div className="mt-7 rounded-2xl border border-stone-200 bg-white p-1.5 shadow-card">
+        <div role="tablist" aria-label="Admin sections" className="flex gap-1 overflow-x-auto pb-1">
+          {TAB_ITEMS.map((item) => {
+            const Icon = item.Icon;
+            const active = tab === item.id;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                role="tab"
+                aria-selected={active}
+                title={item.hint}
+                onClick={() => setTab(item.id)}
+                className={`flex shrink-0 items-center gap-2 rounded-xl px-3.5 py-2 text-xs font-semibold transition ${
+                  active ? 'bg-brand-900 text-white shadow-sm' : 'text-ink-700 hover:bg-brand-50 hover:text-brand-800'
+                }`}
+              >
+                <Icon aria-hidden="true" className="size-3.5" />
+                {item.label}
+              </button>
+            );
+          })}
+        </div>
       </div>
 
       <div className="mt-7">
-        {tab === 'Overview' ? <OverviewTab /> : null}
+        {tab === 'Overview' ? <OverviewTab onNavigate={setTab} /> : null}
+        {tab === 'Users' ? (
+          <UsersTab onMessageUser={(user) => { setMessageRecipient(user); setTab('Send Message'); }} />
+        ) : null}
         {tab === 'Orders' ? <OrdersTab /> : null}
         {tab === 'Transactions & Payouts' ? <PayoutsTab /> : null}
         {tab === 'Cases' ? <CasesTab /> : null}
         {tab === 'Farms' ? <FarmsTab /> : null}
         {tab === 'Complaints' ? <ComplaintsTab /> : null}
-        {tab === 'Send Message' ? <MessagesTab /> : null}
+        {tab === 'Send Message' ? (
+          <MessagesTab
+            initialUser={messageRecipient}
+            onInitialUserHandled={() => setMessageRecipient(null)}
+          />
+        ) : null}
         {tab === 'Settings' ? <SettingsTab /> : null}
       </div>
     </div>
@@ -97,8 +166,9 @@ function LoadError({ message }: { message: string }) {
   );
 }
 
-function OverviewTab() {
+function OverviewTab({ onNavigate }: { onNavigate: (tab: Tab) => void }) {
   const [counts, setCounts] = useState<AdminCounts | null>(null);
+  const [analytics, setAnalytics] = useState<VisitorAnalytics | null>(null);
   const [error, setError] = useState('');
 
   useEffect(() => {
@@ -107,6 +177,12 @@ function OverviewTab() {
       .counts()
       .then((data) => !cancelled && setCounts(data))
       .catch((err: unknown) => !cancelled && setError(err instanceof ApiRequestError ? err.message : 'No numbers to show.'));
+    adminService
+      .visitorAnalytics(14)
+      .then((data) => !cancelled && setAnalytics(data))
+      .catch(() => {
+        // The rest of the console still works if the visitor ledger is unavailable.
+      });
     return () => {
       cancelled = true;
     };
@@ -115,61 +191,349 @@ function OverviewTab() {
   if (error) return <LoadError message={error} />;
   if (!counts) return <Loading />;
 
+  const users = counts.users;
   const ordersPlaced = Object.values(counts.orders).reduce((sum, value) => sum + value, 0);
-  const ordersCompleted = counts.orders['completed'] ?? 0;
-  const successfulTransactions = (counts.orders['completed'] ?? 0) + (counts.orders['awaiting_farmer_payout'] ?? 0) + (counts.orders['confirmed'] ?? 0);
+  const successfulTransactions =
+    (counts.orders['completed'] ?? 0) + (counts.orders['awaiting_farmer_payout'] ?? 0) + (counts.orders['confirmed'] ?? 0);
   const ordersActive = (['funded', 'preparing', 'out_for_delivery', 'awaiting_buyer_confirmation', 'delivery_overdue'] as const).reduce(
-    (sum, s) => sum + (counts.orders[s] ?? 0),
+    (sum, status) => sum + (counts.orders[status] ?? 0),
     0,
   );
-  const disputedTransactions = (counts.orders['disputed'] ?? 0) + (counts.openDisputes ?? 0);
-  const ordersCancelled = (counts.orders['cancelled'] ?? 0) + (counts.orders['refunded'] ?? 0);
-
-  const tiles = [
-    { label: 'Total successful transactions', value: String(successfulTransactions) },
-    { label: 'Total amount processed', value: formatNaira(counts.payouts.releasedKobo + counts.payouts.pendingKobo + counts.payouts.heldKobo) },
-    { label: 'Pending payouts', value: formatNaira(counts.payouts.pendingKobo) },
-    { label: 'Released payouts', value: formatNaira(counts.payouts.releasedKobo) },
-    { label: 'Disputed transactions', value: String(disputedTransactions) },
-    { label: 'Orders placed', value: String(ordersPlaced) },
-    { label: 'Orders completed', value: String(ordersCompleted) },
-    { label: 'Orders in progress', value: String(ordersActive) },
-    { label: 'Farms awaiting review', value: String(counts.kycWaiting) },
-    { label: 'Cancelled / Refunded', value: String(ordersCancelled) },
-  ];
 
   return (
     <div className="space-y-7">
-      <dl className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
-        {tiles.map((tile) => (
-          <div key={tile.label} className="rounded-card bg-white px-5 py-4 ring-1 ring-stone-200 shadow-card">
-            <dt className="text-xs text-ink-500">{tile.label}</dt>
-            <dd className="mt-1 text-2xl font-bold text-ink-900">{tile.value}</dd>
-          </div>
-        ))}
-      </dl>
-
-      <div className="rounded-card bg-brand-900 p-6 text-brand-100">
-        <h2 className="font-display text-lg font-semibold text-white">Money on the platform</h2>
-        <dl className="mt-4 grid gap-4 sm:grid-cols-3">
-          <div>
-            <dt className="text-xs text-brand-200">Ready to release to farmers</dt>
-            <dd className="mt-1 text-xl font-bold text-white">{formatNaira(counts.payouts.pendingKobo)}</dd>
-          </div>
-          <div>
-            <dt className="text-xs text-brand-200">Frozen (dispute open)</dt>
-            <dd className="mt-1 text-xl font-bold text-white">{formatNaira(counts.payouts.heldKobo)}</dd>
-          </div>
-          <div>
-            <dt className="text-xs text-brand-200">Already paid out</dt>
-            <dd className="mt-1 text-xl font-bold text-white">{formatNaira(counts.payouts.releasedKobo)}</dd>
-          </div>
+      <section>
+        <SectionHeading
+          eyebrow="Portfolio"
+          title="At a glance"
+          aside={<span className="rounded-full bg-white px-3 py-1 text-[11px] font-medium text-ink-500 ring-1 ring-inset ring-stone-200">Refreshed on load</span>}
+        />
+        <dl className="mt-4 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+          <KpiCard
+            icon={<FaUsers />}
+            label="Registered users"
+            value={formatNumber(users.total)}
+            hint={`${formatNumber(users.active)} active · ${formatNumber(users.inactive)} inactive`}
+            tone="brand"
+          />
+          <KpiCard
+            icon={<FaUserCheck />}
+            label="Buyers"
+            value={formatNumber(users.buyers)}
+            hint={`${formatNumber(users.emailVerifiedBuyers)} email confirmed · ${formatNumber(users.activeBuyers)} active`}
+            tone="gold"
+          />
+          <KpiCard
+            icon={<FaTractor />}
+            label="Farmers"
+            value={formatNumber(users.farmers)}
+            hint={`${formatNumber(users.kycApprovedFarmers)} KYC approved · ${formatNumber(users.kycSubmittedFarmers)} awaiting review`}
+            tone="brand"
+          />
+          <KpiCard
+            icon={<FaChartLine />}
+            label="Visitors today"
+            value={analytics ? formatNumber(analytics.todayVisitors) : '—'}
+            hint={analytics ? `${formatNumber(analytics.periodVisitors)} in the last ${analytics.days} days` : 'Visitor tracking starting'}
+            tone="stone"
+          />
         </dl>
-        <p className="mt-4 text-xs leading-relaxed text-brand-200">
-          Frozen money stays locked while a dispute is open. Release payouts manually from the Payouts tab.
-        </p>
+      </section>
+
+      <div className="grid gap-5 xl:grid-cols-3">
+        <div className="xl:col-span-2">{analytics ? <VisitorChart analytics={analytics} /> : <VisitorChartPlaceholder />}</div>
+        <UserHealthCard users={users} />
+      </div>
+
+      <div className="grid gap-5 xl:grid-cols-3">
+        <div className="xl:col-span-2">
+          <MoneyOverview counts={counts} ordersPlaced={ordersPlaced} successfulTransactions={successfulTransactions} ordersActive={ordersActive} />
+        </div>
+        <AttentionCard counts={counts} onNavigate={onNavigate} />
       </div>
     </div>
+  );
+}
+
+function formatNumber(value: number): string {
+  return new Intl.NumberFormat('en-NG').format(value);
+}
+
+function SectionHeading({ eyebrow, title, aside }: { eyebrow: string; title: string; aside?: ReactNode }) {
+  return (
+    <div className="flex flex-wrap items-end justify-between gap-3">
+      <div>
+        <p className="eyebrow">{eyebrow}</p>
+        <h2 className="mt-1 text-lg font-bold text-ink-900">{title}</h2>
+      </div>
+      {aside}
+    </div>
+  );
+}
+
+function KpiCard({
+  icon,
+  label,
+  value,
+  hint,
+  tone,
+}: {
+  icon: ReactNode;
+  label: string;
+  value: string;
+  hint: string;
+  tone: 'brand' | 'gold' | 'stone';
+}) {
+  const tones = {
+    brand: 'bg-brand-50 text-brand-700 ring-brand-100',
+    gold: 'bg-gold-100 text-gold-700 ring-gold-300/40',
+    stone: 'bg-stone-100 text-ink-700 ring-stone-200',
+  };
+  return (
+    <div className="rounded-2xl bg-white p-5 ring-1 ring-stone-200 shadow-card">
+      <div className="flex items-start justify-between gap-3">
+        <dt className="text-sm font-medium text-ink-500">{label}</dt>
+        <span className={`grid size-9 shrink-0 place-items-center rounded-xl ring-1 ring-inset ${tones[tone]}`} aria-hidden="true">
+          {icon}
+        </span>
+      </div>
+      <dd className="mt-3 text-3xl font-bold tracking-tight text-ink-900">{value}</dd>
+      <p className="mt-1.5 text-xs leading-relaxed text-ink-500">{hint}</p>
+    </div>
+  );
+}
+
+function VisitorChart({ analytics }: { analytics: VisitorAnalytics }) {
+  const max = Math.max(1, ...analytics.series.map((day) => day.visitors));
+  const summary = `Visitor history, ${analytics.series.map((day) => `${day.fullLabel}: ${day.visitors}`).join(', ')}`;
+
+  return (
+    <section className="h-full rounded-2xl bg-white p-6 ring-1 ring-stone-200 shadow-card sm:p-7">
+      <div className="flex flex-wrap items-start justify-between gap-4">
+        <div>
+          <p className="eyebrow">Traffic</p>
+          <h2 className="mt-1 text-lg font-bold text-ink-900">Daily site visitors</h2>
+          <p className="mt-1 text-xs text-ink-500">One count per browser per day · times shown in {analytics.timezone}</p>
+        </div>
+        <div className="rounded-xl bg-brand-50 px-4 py-2 text-right ring-1 ring-inset ring-brand-100">
+          <p className="text-[11px] font-medium text-brand-700">Last {analytics.days} days</p>
+          <p className="text-lg font-bold text-brand-900">{formatNumber(analytics.periodVisitors)}</p>
+        </div>
+      </div>
+
+      <div
+        role="img"
+        aria-label={summary}
+        className="mt-7 flex h-52 items-end gap-1.5 border-b border-stone-200 sm:gap-2.5"
+      >
+        {analytics.series.map((day, index) => {
+          const height = day.visitors === 0 ? 3 : Math.max(10, Math.round((day.visitors / max) * 100));
+          const isToday = index === analytics.series.length - 1;
+          return (
+            <div key={day.date} className="group flex h-full min-w-0 flex-1 flex-col justify-end" title={`${day.fullLabel}: ${day.visitors} visitors`}>
+              <span className="mb-1 text-center text-[10px] font-semibold text-ink-500 opacity-0 transition group-hover:opacity-100">
+                {day.visitors || ''}
+              </span>
+              <div
+                className={`w-full rounded-t-lg bg-gradient-to-t transition-all duration-300 group-hover:opacity-90 ${
+                  isToday ? 'from-gold-700 to-gold-300' : 'from-brand-600 to-brand-300'
+                }`}
+                style={{ height: `${height}%` }}
+              />
+            </div>
+          );
+        })}
+      </div>
+      <div className="mt-2 flex gap-1.5 sm:gap-2.5">
+        {analytics.series.map((day, index) => (
+          <span
+            key={day.date}
+            className={`min-w-0 flex-1 truncate text-center text-[10px] ${index === analytics.series.length - 1 ? 'font-bold text-gold-700' : 'text-ink-500'}`}
+          >
+            {index % 2 === 0 || index === analytics.series.length - 1 ? day.label : ''}
+          </span>
+        ))}
+      </div>
+
+      <dl className="mt-6 grid grid-cols-2 gap-3 border-t border-stone-100 pt-5 text-center sm:grid-cols-4">
+        <div>
+          <dt className="text-[11px] text-ink-500">Today</dt>
+          <dd className="mt-0.5 text-lg font-bold text-ink-900">{formatNumber(analytics.todayVisitors)}</dd>
+        </div>
+        <div>
+          <dt className="text-[11px] text-ink-500">Daily average</dt>
+          <dd className="mt-0.5 text-lg font-bold text-ink-900">{formatNumber(analytics.averageVisitors)}</dd>
+        </div>
+        <div>
+          <dt className="text-[11px] text-ink-500">Best day</dt>
+          <dd className="mt-0.5 text-lg font-bold text-ink-900">{formatNumber(analytics.peakVisitors)}</dd>
+        </div>
+        <div>
+          <dt className="text-[11px] text-ink-500">Unique browsers</dt>
+          <dd className="mt-0.5 text-lg font-bold text-ink-900">{formatNumber(analytics.uniqueVisitors)}</dd>
+        </div>
+      </dl>
+    </section>
+  );
+}
+
+function VisitorChartPlaceholder() {
+  return (
+    <section className="h-full rounded-2xl bg-white p-6 ring-1 ring-stone-200 shadow-card sm:p-7">
+      <p className="eyebrow">Traffic</p>
+      <h2 className="mt-1 text-lg font-bold text-ink-900">Daily site visitors</h2>
+      <div className="mt-8 grid h-52 place-items-center rounded-xl bg-stone-50 text-sm text-ink-500">
+        Visitor history is not available yet.
+      </div>
+    </section>
+  );
+}
+
+function UserHealthCard({ users }: { users: AdminUserCounts }) {
+  const rows = [
+    { label: 'Active accounts', value: users.active, total: users.total, tone: 'bg-brand-500' },
+    { label: 'Email confirmed', value: users.emailVerified, total: users.total, tone: 'bg-gold-500' },
+    {
+      label: 'Farms KYC approved',
+      value: users.kycApprovedFarmers,
+      total: Math.max(1, users.farmers),
+      tone: 'bg-brand-600',
+    },
+  ];
+
+  return (
+    <section className="rounded-2xl bg-white p-6 ring-1 ring-stone-200 shadow-card sm:p-7">
+      <div className="flex items-center gap-2">
+        <FaShieldHalved className="size-4 text-brand-600" aria-hidden="true" />
+        <h2 className="text-lg font-bold text-ink-900">Account health</h2>
+      </div>
+      <dl className="mt-6 space-y-5">
+        {rows.map((row) => {
+          const percent = Math.min(100, Math.round((row.value / Math.max(1, row.total)) * 100));
+          return (
+            <div key={row.label}>
+              <div className="flex items-baseline justify-between gap-3 text-xs">
+                <dt className="text-ink-500">{row.label}</dt>
+                <dd className="font-semibold text-ink-900">
+                  {formatNumber(row.value)} <span className="font-normal text-ink-500">/ {formatNumber(row.total)}</span>
+                </dd>
+              </div>
+              <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-stone-100">
+                <div className={`h-full rounded-full ${row.tone}`} style={{ width: `${percent}%` }} />
+              </div>
+            </div>
+          );
+        })}
+      </dl>
+      <div className="mt-6 grid grid-cols-2 gap-3 border-t border-stone-100 pt-5 text-xs">
+        <div>
+          <p className="text-ink-500">Drivers</p>
+          <p className="mt-0.5 font-semibold text-ink-900">{formatNumber(users.drivers)} registered</p>
+        </div>
+        <div>
+          <p className="text-ink-500">Staff admins</p>
+          <p className="mt-0.5 font-semibold text-ink-900">{formatNumber(users.admins)} registered</p>
+        </div>
+        <div>
+          <p className="text-ink-500">KYC submitted</p>
+          <p className="mt-0.5 font-semibold text-ink-900">{formatNumber(users.kycSubmittedFarmers)} awaiting review</p>
+        </div>
+        <div>
+          <p className="text-ink-500">KYC rejected</p>
+          <p className="mt-0.5 font-semibold text-ink-900">{formatNumber(users.kycRejectedFarmers)} need attention</p>
+        </div>
+      </div>
+    </section>
+  );
+}
+
+function MoneyOverview({
+  counts,
+  ordersPlaced,
+  successfulTransactions,
+  ordersActive,
+}: {
+  counts: AdminCounts;
+  ordersPlaced: number;
+  successfulTransactions: number;
+  ordersActive: number;
+}) {
+  const processed = counts.payouts.releasedKobo + counts.payouts.pendingKobo + counts.payouts.heldKobo;
+  return (
+    <section className="rounded-2xl bg-brand-900 p-6 text-brand-100 shadow-card sm:p-7">
+      <SectionHeading
+        eyebrow="Money & orders"
+        title="Platform position"
+        aside={<FaMoneyBillWave className="size-5 text-gold-300" aria-hidden="true" />}
+      />
+      <dl className="mt-6 grid gap-5 sm:grid-cols-2 xl:grid-cols-4">
+        <div>
+          <dt className="text-xs text-brand-200">Total processed</dt>
+          <dd className="mt-1 text-xl font-bold text-white">{formatNaira(processed)}</dd>
+        </div>
+        <div>
+          <dt className="text-xs text-brand-200">Ready to release</dt>
+          <dd className="mt-1 text-xl font-bold text-white">{formatNaira(counts.payouts.pendingKobo)}</dd>
+        </div>
+        <div>
+          <dt className="text-xs text-brand-200">Frozen in disputes</dt>
+          <dd className="mt-1 text-xl font-bold text-white">{formatNaira(counts.payouts.heldKobo)}</dd>
+        </div>
+        <div>
+          <dt className="text-xs text-brand-200">Already paid out</dt>
+          <dd className="mt-1 text-xl font-bold text-white">{formatNaira(counts.payouts.releasedKobo)}</dd>
+        </div>
+      </dl>
+      <div className="mt-6 grid gap-3 border-t border-white/10 pt-5 text-xs sm:grid-cols-3">
+        <div>
+          <p className="text-brand-200">Orders placed</p>
+          <p className="mt-0.5 text-base font-bold text-white">{formatNumber(ordersPlaced)}</p>
+        </div>
+        <div>
+          <p className="text-brand-200">Successful / in progress</p>
+          <p className="mt-0.5 text-base font-bold text-white">
+            {formatNumber(successfulTransactions)} / {formatNumber(ordersActive)}
+          </p>
+        </div>
+        <div>
+          <p className="text-brand-200">Payout rule</p>
+          <p className="mt-0.5 leading-relaxed text-white">Released only after you record the transfer.</p>
+        </div>
+      </div>
+    </section>
+  );
+}
+
+function AttentionCard({ counts, onNavigate }: { counts: AdminCounts; onNavigate: (tab: Tab) => void }) {
+  const queue = [
+    { label: 'Farm reviews waiting', value: counts.users.kycSubmittedFarmers, tab: 'Farms' as Tab },
+    { label: 'Open disputes', value: counts.openDisputes, tab: 'Cases' as Tab },
+    { label: 'Open complaints', value: counts.openComplaints, tab: 'Complaints' as Tab },
+    { label: 'Overdue deliveries', value: counts.orders.deliveryOverdue ?? 0, tab: 'Orders' as Tab },
+  ];
+
+  return (
+    <section className="rounded-2xl bg-white p-6 ring-1 ring-stone-200 shadow-card sm:p-7">
+      <SectionHeading eyebrow="Action needed" title="Today's queues" />
+      <ul className="mt-5 divide-y divide-stone-100">
+        {queue.map((item) => (
+          <li key={item.label} className="flex items-center justify-between gap-3 py-3">
+            <span className="text-sm text-ink-700">{item.label}</span>
+            <span className={`rounded-full px-2.5 py-0.5 text-xs font-bold ${item.value ? 'bg-gold-100 text-gold-700' : 'bg-stone-100 text-ink-500'}`}>
+              {formatNumber(item.value)}
+            </span>
+          </li>
+        ))}
+      </ul>
+      <div className="mt-5 space-y-2">
+        <Button className="w-full" size="sm" onClick={() => onNavigate('Send Message')}>
+          <FaPaperPlane aria-hidden="true" className="size-3.5" /> Send an announcement
+        </Button>
+        <Button variant="secondary" className="w-full" size="sm" onClick={() => onNavigate('Users')}>
+          <FaUsers aria-hidden="true" className="size-3.5" /> Review registered users
+        </Button>
+      </div>
+    </section>
   );
 }
 
@@ -710,6 +1074,247 @@ function Line({ label, value }: { label: string; value: string }) {
   );
 }
 
+const VERIFICATION_FILTERS = [
+  { value: 'all', label: 'All verification states' },
+  { value: 'active', label: 'Active accounts' },
+  { value: 'inactive', label: 'Inactive accounts' },
+  { value: 'email_verified', label: 'Email confirmed' },
+  { value: 'email_unverified', label: 'Email not confirmed' },
+  { value: 'kyc_approved', label: 'Farm KYC approved' },
+  { value: 'kyc_submitted', label: 'Farm KYC awaiting review' },
+  { value: 'kyc_rejected', label: 'Farm KYC rejected' },
+] as const;
+
+function AdminBadge({
+  children,
+  tone,
+}: {
+  children: ReactNode;
+  tone: 'success' | 'warning' | 'danger' | 'info' | 'muted';
+}) {
+  const tones = {
+    success: 'bg-brand-50 text-brand-700 ring-brand-100',
+    warning: 'bg-gold-100 text-gold-700 ring-gold-300/40',
+    danger: 'bg-red-50 text-red-700 ring-red-200',
+    info: 'bg-blue-50 text-blue-700 ring-blue-200',
+    muted: 'bg-stone-100 text-ink-500 ring-stone-200',
+  };
+  const Icon =
+    tone === 'success' ? FaCircleCheck : tone === 'warning' ? FaBell : tone === 'danger' ? FaShieldHalved : tone === 'info' ? FaEnvelope : null;
+  return (
+    <span className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-semibold ring-1 ring-inset ${tones[tone]}`}>
+      {Icon ? <Icon aria-hidden="true" className="size-3" /> : null}
+      {children}
+    </span>
+  );
+}
+
+function UsersTab({ onMessageUser }: { onMessageUser: (user: User) => void }) {
+  const [rows, setRows] = useState<{ users: User[]; total: number; page: number; pages: number } | null>(null);
+  const [q, setQ] = useState('');
+  const [role, setRole] = useState('');
+  const [verification, setVerification] = useState('all');
+  const [page, setPage] = useState(1);
+  const [error, setError] = useState('');
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    let cancelled = false;
+    setLoading(true);
+    setError('');
+    const timer = setTimeout(() => {
+      adminService
+        .users({
+          q: q.trim() || undefined,
+          role: role || undefined,
+          verification: verification === 'all' ? undefined : verification,
+          page,
+          limit: 10,
+        })
+        .then((data) => {
+          if (!cancelled) {
+            setRows(data);
+            setLoading(false);
+          }
+        })
+        .catch((err: unknown) => {
+          if (!cancelled) {
+            setError(err instanceof ApiRequestError ? err.message : 'The user list could not be loaded.');
+            setLoading(false);
+          }
+        });
+    }, 250);
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [q, role, verification, page]);
+
+  const selectClass =
+    'w-full rounded-xl border border-stone-300 bg-white px-3.5 py-2.5 text-sm text-ink-900 shadow-sm focus:border-brand-500 focus:outline-none focus:ring-4 focus:ring-brand-500/12';
+  const showingFrom = rows && rows.total > 0 ? (rows.page - 1) * 10 + 1 : 0;
+  const showingTo = rows ? Math.min(rows.page * 10, rows.total) : 0;
+
+  return (
+    <div className="space-y-5">
+      <SectionHeading
+        eyebrow="Directory"
+        title="Registered users"
+        aside={
+          <span className="rounded-full bg-white px-3 py-1 text-[11px] font-medium text-ink-500 ring-1 ring-inset ring-stone-200">
+            {rows ? `${formatNumber(rows.total)} accounts` : 'Loading accounts'}
+          </span>
+        }
+      />
+
+      <div className="rounded-2xl bg-white p-5 ring-1 ring-stone-200 shadow-card sm:p-6">
+        <div className="grid gap-3 sm:grid-cols-3">
+          <Input
+            label="Search users"
+            value={q}
+            onChange={(event) => {
+              setQ(event.target.value);
+              setPage(1);
+            }}
+            placeholder="Name, email or phone number"
+          />
+          <label className="block">
+            <span className="mb-1.5 block text-sm font-medium text-ink-700">Role</span>
+            <select
+              value={role}
+              onChange={(event) => {
+                setRole(event.target.value);
+                setPage(1);
+              }}
+              className={selectClass}
+            >
+              <option value="">All roles</option>
+              <option value="buyer">Buyers</option>
+              <option value="farmer">Farmers</option>
+              <option value="driver">Drivers</option>
+              <option value="admin">Admins</option>
+            </select>
+          </label>
+          <label className="block">
+            <span className="mb-1.5 block text-sm font-medium text-ink-700">Verification & status</span>
+            <select
+              value={verification}
+              onChange={(event) => {
+                setVerification(event.target.value);
+                setPage(1);
+              }}
+              className={selectClass}
+            >
+              {VERIFICATION_FILTERS.map((filter) => (
+                <option key={filter.value} value={filter.value}>
+                  {filter.label}
+                </option>
+              ))}
+            </select>
+          </label>
+        </div>
+
+        {error ? <div className="mt-5"><LoadError message={error} /></div> : null}
+
+        {!error && !rows && loading ? <Loading /> : null}
+
+        {!error && rows && rows.users.length === 0 ? (
+          <p className="mt-5 rounded-xl bg-stone-50 p-6 text-sm text-ink-500">No accounts match these filters.</p>
+        ) : null}
+
+        {!error && rows && rows.users.length > 0 ? (
+          <>
+            <div className="mt-5 overflow-x-auto">
+              <table className="w-full min-w-[900px] border-separate border-spacing-0 text-left text-sm">
+                <thead>
+                  <tr className="text-[11px] uppercase tracking-wide text-ink-500">
+                    <th className="border-b border-stone-200 pb-3 pr-4 font-semibold">User</th>
+                    <th className="border-b border-stone-200 pb-3 pr-4 font-semibold">Role</th>
+                    <th className="border-b border-stone-200 pb-3 pr-4 font-semibold">Verification</th>
+                    <th className="border-b border-stone-200 pb-3 pr-4 font-semibold">Account</th>
+                    <th className="border-b border-stone-200 pb-3 pr-4 font-semibold">Activity</th>
+                    <th className="border-b border-stone-200 pb-3 font-semibold text-right">Action</th>
+                  </tr>
+                </thead>
+                <tbody className={loading ? 'opacity-60 transition' : 'transition'}>
+                  {rows.users.map((user) => {
+                    const kycStatus = user.farmerProfile?.status ?? 'none';
+                    return (
+                      <tr key={user.id} className="align-top">
+                        <td className="border-b border-stone-100 py-4 pr-4">
+                          <p className="font-semibold text-ink-900">{user.fullName}</p>
+                          <p className="mt-0.5 text-xs text-ink-500">{user.email}</p>
+                          <p className="text-xs text-ink-500">{user.phoneNumber}</p>
+                        </td>
+                        <td className="border-b border-stone-100 py-4 pr-4">
+                          <span className="rounded-lg bg-stone-100 px-2.5 py-1 text-xs font-semibold capitalize text-ink-700">{user.role}</span>
+                        </td>
+                        <td className="border-b border-stone-100 py-4 pr-4">
+                          <div className="flex flex-wrap gap-1.5">
+                            <AdminBadge tone={user.isEmailVerified ? 'success' : 'warning'}>
+                              {user.isEmailVerified ? 'Email confirmed' : 'Email pending'}
+                            </AdminBadge>
+                            {user.role === 'farmer' ? (
+                              <AdminBadge
+                                tone={kycStatus === 'approved' ? 'success' : kycStatus === 'submitted' ? 'warning' : kycStatus === 'rejected' ? 'danger' : 'muted'}
+                              >
+                                KYC: {KYC_STATUS_LABELS[kycStatus]}
+                              </AdminBadge>
+                            ) : null}
+                          </div>
+                        </td>
+                        <td className="border-b border-stone-100 py-4 pr-4">
+                          <AdminBadge tone={user.isActive ? 'success' : 'muted'}>{user.isActive ? 'Active' : 'Inactive'}</AdminBadge>
+                        </td>
+                        <td className="border-b border-stone-100 py-4 pr-4 text-xs text-ink-500">
+                          <p>Joined {formatDate(user.createdAt)}</p>
+                          <p className="mt-0.5">Last login {user.lastLogin ? formatDateTime(user.lastLogin) : 'Never'}</p>
+                        </td>
+                        <td className="border-b border-stone-100 py-4 text-right">
+                          <Button size="sm" variant="secondary" onClick={() => onMessageUser(user)}>
+                            Message user <FaArrowRight aria-hidden="true" className="size-3" />
+                          </Button>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+
+            <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-stone-100 pt-4">
+              <p className="text-xs text-ink-500">
+                Showing {showingFrom}–{showingTo} of {formatNumber(rows.total)}
+              </p>
+              <div className="flex items-center gap-2">
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  disabled={rows.page <= 1 || loading}
+                  onClick={() => setPage((current) => Math.max(1, current - 1))}
+                >
+                  <FaChevronLeft aria-hidden="true" className="size-3" /> Previous
+                </Button>
+                <span className="text-xs font-medium text-ink-700">
+                  Page {rows.page} of {rows.pages}
+                </span>
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  disabled={rows.page >= rows.pages || loading}
+                  onClick={() => setPage((current) => Math.min(rows.pages, current + 1))}
+                >
+                  Next <FaChevronRight aria-hidden="true" className="size-3" />
+                </Button>
+              </div>
+            </div>
+          </>
+        ) : null}
+      </div>
+    </div>
+  );
+}
+
 function ComplaintsTab() {
   const [status, setStatus] = useState('open');
   const [rows, setRows] = useState<ComplaintWithContact[] | null>(null);
@@ -921,14 +1526,21 @@ function SettingsTab() {
   );
 }
 
-function MessagesTab() {
-  const [target, setTarget] = useState<'user' | 'role' | 'all'>('role');
-  const [role, setRole] = useState<'buyer' | 'farmer' | 'all'>('buyer');
+function MessagesTab({
+  initialUser,
+  onInitialUserHandled,
+}: {
+  initialUser: User | null;
+  onInitialUserHandled: () => void;
+}) {
+  const [target, setTarget] = useState<'all' | 'role' | 'user'>('all');
+  const [role, setRole] = useState<'buyer' | 'farmer'>('buyer');
   const [selectedUser, setSelectedUser] = useState<User | null>(null);
   const [userSearch, setUserSearch] = useState('');
   const [userResults, setUserResults] = useState<User[]>([]);
   const [searching, setSearching] = useState(false);
 
+  const [channel, setChannel] = useState<BroadcastChannel>('in_app');
   const [title, setTitle] = useState('');
   const [message, setMessage] = useState('');
   const [tone, setTone] = useState<'info' | 'warning' | 'success'>('info');
@@ -936,6 +1548,15 @@ function MessagesTab() {
 
   const [isSending, setIsSending] = useState(false);
   const [feedback, setFeedback] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
+
+  useEffect(() => {
+    if (!initialUser) return;
+    setTarget('user');
+    setSelectedUser(initialUser);
+    setUserSearch('');
+    setFeedback(null);
+    onInitialUserHandled();
+  }, [initialUser, onInitialUserHandled]);
 
   useEffect(() => {
     if (target !== 'user') return;
@@ -947,11 +1568,13 @@ function MessagesTab() {
     let cancelled = false;
     setSearching(true);
     adminService
-      .users({ q })
-      .then((users) => {
-        if (!cancelled) setUserResults(users);
+      .users({ q, limit: 10 })
+      .then((data) => {
+        if (!cancelled) setUserResults(data.users);
       })
-      .catch(() => {})
+      .catch(() => {
+        if (!cancelled) setUserResults([]);
+      })
       .finally(() => {
         if (!cancelled) setSearching(false);
       });
@@ -960,214 +1583,291 @@ function MessagesTab() {
     };
   }, [userSearch, target]);
 
-  async function handleSend(e: FormEvent) {
-    e.preventDefault();
+  async function handleSend(event: FormEvent) {
+    event.preventDefault();
     setFeedback(null);
 
-    if (!title.trim() || !message.trim()) {
-      setFeedback({ type: 'error', text: 'Please fill in both the title and message.' });
-      return;
-    }
-
     if (target === 'user' && !selectedUser) {
-      setFeedback({ type: 'error', text: 'Please select a recipient user from the search results.' });
+      setFeedback({ type: 'error', text: 'Choose the user you want to message.' });
       return;
     }
 
     setIsSending(true);
     try {
-      const res = await notificationService.adminSend({
+      const result = await notificationService.adminSend({
         target,
         userId: target === 'user' ? selectedUser?.id : undefined,
         role: target === 'role' ? role : undefined,
+        channel,
         title: title.trim(),
         message: message.trim(),
         tone,
         link: link.trim() || undefined,
       });
-
-      setFeedback({
-        type: 'success',
-        text: res.message || 'Notification and email sent successfully!',
-      });
+      setFeedback({ type: 'success', text: result.message });
       setTitle('');
       setMessage('');
       setLink('');
       setSelectedUser(null);
       setUserSearch('');
     } catch (err) {
-      setFeedback({
-        type: 'error',
-        text: err instanceof ApiRequestError ? err.message : 'Failed to send message.',
-      });
+      setFeedback({ type: 'error', text: err instanceof ApiRequestError ? err.message : 'The message was not sent.' });
     } finally {
       setIsSending(false);
     }
   }
 
+  const audiences = [
+    { id: 'all' as const, label: 'Everyone', hint: 'All active accounts', Icon: FaUsers },
+    { id: 'role' as const, label: 'A user group', hint: 'Buyers or farmers', Icon: FaUserCheck },
+    { id: 'user' as const, label: 'One user', hint: 'Search and select', Icon: FaEnvelope },
+  ];
+  const channels = [
+    { id: 'in_app' as const, label: 'Notification', hint: 'Appears in the bell inbox', Icon: FaBell },
+    { id: 'email' as const, label: 'Bulk email', hint: 'Sent to registered emails', Icon: FaEnvelopesBulk },
+    { id: 'both' as const, label: 'Both', hint: 'Notification and email', Icon: FaPaperPlane },
+  ];
+  const sendLabel = channel === 'in_app' ? 'Send notification' : channel === 'email' ? 'Send bulk email' : 'Send notification & email';
+
   return (
-    <div className="space-y-6">
-      <div className="rounded-card bg-white p-6 ring-1 ring-stone-200 shadow-card sm:p-8">
-        <div>
-          <h2 className="font-display text-xl font-bold text-ink-900">Message Users (Alarm Notification & Email)</h2>
-          <p className="mt-1 text-sm text-ink-500">
-            Send an important announcement or direct communication to buyers, farmers, or a specific user.
-            This immediately rings their in-app notification bell and dispatches an email to their registered address.
-          </p>
-        </div>
+    <div className="space-y-5">
+      <SectionHeading
+        eyebrow="Communication"
+        title="Messages & bulk email"
+        aside={<span className="rounded-full bg-white px-3 py-1 text-[11px] font-medium text-ink-500 ring-1 ring-inset ring-stone-200">Choose one channel or both</span>}
+      />
 
-        {feedback ? (
-          <div className="mt-5">
-            <Alert tone={feedback.type === 'success' ? 'success' : 'error'}>
-              {feedback.text}
-            </Alert>
+      <form onSubmit={handleSend} className="space-y-5">
+        {feedback ? <Alert tone={feedback.type === 'success' ? 'success' : 'error'}>{feedback.text}</Alert> : null}
+
+        <section className="rounded-2xl bg-white p-6 ring-1 ring-stone-200 shadow-card sm:p-7">
+          <div className="flex items-center gap-2">
+            <FaUsers className="size-4 text-brand-600" aria-hidden="true" />
+            <h2 className="text-base font-bold text-ink-900">1. Who should receive it?</h2>
           </div>
-        ) : null}
-
-        <form onSubmit={handleSend} className="mt-6 space-y-6">
-          <div>
-            <label className="block text-sm font-semibold text-ink-900 mb-2">Recipient</label>
-            <div className="flex flex-wrap gap-3">
-              {[
-                { id: 'role', label: 'By User Group (Buyers / Farmers)' },
-                { id: 'user', label: 'Specific User (Search by Name/Email)' },
-                { id: 'all', label: 'Everyone on Platform' },
-              ].map((opt) => (
+          <div className="mt-5 grid gap-3 sm:grid-cols-3">
+            {audiences.map((option) => {
+              const Icon = option.Icon;
+              const active = target === option.id;
+              return (
                 <button
-                  key={opt.id}
+                  key={option.id}
                   type="button"
                   onClick={() => {
-                    setTarget(opt.id as any);
+                    setTarget(option.id);
                     setSelectedUser(null);
                   }}
-                  className={`rounded-xl px-4 py-2.5 text-xs font-semibold ring-1 ring-inset transition ${
-                    target === opt.id
-                      ? 'bg-brand-900 text-white ring-brand-900 shadow-sm'
-                      : 'bg-white text-ink-700 ring-stone-200 hover:bg-stone-50'
+                  className={`flex items-center gap-3 rounded-xl border p-4 text-left transition ${
+                    active ? 'border-brand-600 bg-brand-50 ring-2 ring-brand-500/15' : 'border-stone-200 hover:border-brand-300 hover:bg-brand-50/40'
                   }`}
                 >
-                  {opt.label}
+                  <span className={`grid size-9 shrink-0 place-items-center rounded-lg ${active ? 'bg-brand-600 text-white' : 'bg-stone-100 text-ink-600'}`}>
+                    <Icon aria-hidden="true" className="size-4" />
+                  </span>
+                  <span className="min-w-0">
+                    <span className="block text-sm font-semibold text-ink-900">{option.label}</span>
+                    <span className="block truncate text-xs text-ink-500">{option.hint}</span>
+                  </span>
                 </button>
-              ))}
-            </div>
+              );
+            })}
           </div>
 
           {target === 'role' ? (
-            <div>
-              <label htmlFor="roleSelect" className="block text-sm font-medium text-ink-700">
-                Select Group
+            <div className="mt-5 max-w-sm">
+              <label htmlFor="admin-audience-role" className="mb-1.5 block text-sm font-medium text-ink-700">
+                User group
               </label>
               <select
-                id="roleSelect"
+                id="admin-audience-role"
                 value={role}
-                onChange={(e) => setRole(e.target.value as any)}
-                className="mt-1.5 w-full max-w-xs rounded-xl border border-stone-300 bg-white px-3.5 py-2.5 text-sm text-ink-900 shadow-sm focus:border-brand-500 focus:outline-none focus:ring-4 focus:ring-brand-500/12"
+                onChange={(event) => setRole(event.target.value as 'buyer' | 'farmer')}
+                className="w-full rounded-xl border border-stone-300 bg-white px-3.5 py-2.5 text-sm text-ink-900 shadow-sm focus:border-brand-500 focus:outline-none focus:ring-4 focus:ring-brand-500/12"
               >
-                <option value="buyer">All Buyers</option>
-                <option value="farmer">All Farmers</option>
+                <option value="buyer">All buyers</option>
+                <option value="farmer">All farmers</option>
               </select>
             </div>
           ) : null}
 
           {target === 'user' ? (
-            <div className="space-y-3">
+            <div className="mt-5 max-w-2xl space-y-3">
               <Input
-                label="Search Buyer or Farmer"
+                label="Search user"
                 value={userSearch}
-                onChange={(e) => setUserSearch(e.target.value)}
-                placeholder="Type full name, email or phone number…"
-                hint="Start typing to see matching accounts"
+                onChange={(event) => setUserSearch(event.target.value)}
+                placeholder="Full name, email or phone number"
+                hint="Type at least two characters to find an account."
               />
               {searching ? <p className="text-xs text-ink-500">Searching accounts…</p> : null}
               {selectedUser ? (
-                <div className="flex items-center justify-between rounded-xl bg-brand-50 p-3.5 ring-1 ring-brand-200">
+                <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-brand-50 p-4 ring-1 ring-brand-200">
                   <div>
                     <p className="text-sm font-semibold text-brand-900">{selectedUser.fullName}</p>
-                    <p className="text-xs text-brand-700">{selectedUser.email} · {selectedUser.phoneNumber} · Role: {selectedUser.role}</p>
+                    <p className="text-xs text-brand-700">
+                      {selectedUser.email} · {selectedUser.phoneNumber} · {selectedUser.role}
+                    </p>
                   </div>
-                  <Button size="sm" variant="ghost" onClick={() => setSelectedUser(null)}>
-                    Change
+                  <Button type="button" size="sm" variant="secondary" onClick={() => setSelectedUser(null)}>
+                    Change user
                   </Button>
                 </div>
               ) : userResults.length > 0 ? (
-                <ul className="max-h-48 overflow-y-auto divide-y divide-stone-100 rounded-xl border border-stone-200 bg-white shadow-sm">
-                  {userResults.map((u) => (
-                    <li
-                      key={u.id}
-                      onClick={() => {
-                        setSelectedUser(u);
-                        setUserResults([]);
-                      }}
-                      className="cursor-pointer px-4 py-2.5 text-sm hover:bg-stone-50 flex items-center justify-between"
-                    >
-                      <div>
-                        <span className="font-semibold text-ink-900">{u.fullName}</span>
-                        <span className="ml-2 text-xs text-ink-500">({u.email})</span>
-                      </div>
-                      <span className="rounded-full bg-stone-100 px-2 py-0.5 text-[10px] font-bold uppercase text-ink-600">
-                        {u.role}
-                      </span>
+                <ul className="max-h-52 overflow-y-auto divide-y divide-stone-100 rounded-xl border border-stone-200 bg-white shadow-sm">
+                  {userResults.map((user) => (
+                    <li key={user.id}>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setSelectedUser(user);
+                          setUserResults([]);
+                        }}
+                        className="flex w-full items-center justify-between gap-3 px-4 py-3 text-left hover:bg-stone-50"
+                      >
+                        <span className="min-w-0">
+                          <span className="block truncate text-sm font-semibold text-ink-900">{user.fullName}</span>
+                          <span className="block truncate text-xs text-ink-500">{user.email}</span>
+                        </span>
+                        <span className="shrink-0 rounded-full bg-stone-100 px-2 py-0.5 text-[10px] font-bold uppercase text-ink-600">
+                          {user.role}
+                        </span>
+                      </button>
                     </li>
                   ))}
                 </ul>
-              ) : userSearch.length >= 2 && !searching ? (
-                <p className="text-xs text-ink-500">No user found matching that search.</p>
+              ) : userSearch.trim().length >= 2 && !searching ? (
+                <p className="text-xs text-ink-500">No account matches that search.</p>
               ) : null}
             </div>
           ) : null}
+        </section>
 
-          <Input
-            label="Subject / Notification Title"
-            value={title}
-            onChange={(e) => setTitle(e.target.value)}
-            placeholder="e.g. Important notice regarding holiday deliveries"
-            required
-            maxLength={150}
-          />
+        <section className="rounded-2xl bg-white p-6 ring-1 ring-stone-200 shadow-card sm:p-7">
+          <div className="flex items-center gap-2">
+            <FaEnvelopesBulk className="size-4 text-brand-600" aria-hidden="true" />
+            <h2 className="text-base font-bold text-ink-900">2. How should it be delivered?</h2>
+          </div>
+          <div className="mt-5 grid gap-3 sm:grid-cols-3">
+            {channels.map((option) => {
+              const Icon = option.Icon;
+              const active = channel === option.id;
+              return (
+                <button
+                  key={option.id}
+                  type="button"
+                  onClick={() => setChannel(option.id)}
+                  className={`flex items-center gap-3 rounded-xl border p-4 text-left transition ${
+                    active ? 'border-brand-600 bg-brand-50 ring-2 ring-brand-500/15' : 'border-stone-200 hover:border-brand-300 hover:bg-brand-50/40'
+                  }`}
+                >
+                  <span className={`grid size-9 shrink-0 place-items-center rounded-lg ${active ? 'bg-brand-600 text-white' : 'bg-stone-100 text-ink-600'}`}>
+                    <Icon aria-hidden="true" className="size-4" />
+                  </span>
+                  <span className="min-w-0">
+                    <span className="block text-sm font-semibold text-ink-900">{option.label}</span>
+                    <span className="block truncate text-xs text-ink-500">{option.hint}</span>
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+          <p className="mt-4 rounded-xl bg-stone-50 px-4 py-3 text-xs leading-relaxed text-ink-500">
+            {channel === 'in_app'
+              ? 'Only the notification inbox is used. No email is sent.'
+              : channel === 'email'
+                ? 'Only email is sent. Nothing is added to the notification inbox.'
+                : 'Recipients get both an inbox notification and an email.'}
+          </p>
+        </section>
 
-          <Textarea
-            label="Message Body"
-            value={message}
-            onChange={(e) => setMessage(e.target.value)}
-            rows={5}
-            placeholder="Write the message here. This will be sent as an in-app alarm alert and formatted email."
-            required
-            maxLength={2000}
-          />
-
-          <div className="grid gap-4 sm:grid-cols-2">
-            <div>
-              <label htmlFor="toneSelect" className="block text-sm font-medium text-ink-700">
-                Notice Tone
-              </label>
-              <select
-                id="toneSelect"
-                value={tone}
-                onChange={(e) => setTone(e.target.value as any)}
-                className="mt-1.5 w-full rounded-xl border border-stone-300 bg-white px-3.5 py-2.5 text-sm text-ink-900 shadow-sm focus:border-brand-500 focus:outline-none focus:ring-4 focus:ring-brand-500/12"
-              >
-                <option value="info">Information (Standard Blue)</option>
-                <option value="warning">Important / Warning (Amber Notice)</option>
-                <option value="success">Success / Good News (Green Notice)</option>
-              </select>
+        <section className="rounded-2xl bg-white p-6 ring-1 ring-stone-200 shadow-card sm:p-7">
+          <div className="flex items-center gap-2">
+            <FaPaperPlane className="size-4 text-brand-600" aria-hidden="true" />
+            <h2 className="text-base font-bold text-ink-900">3. Write the message</h2>
+          </div>
+          <div className="mt-5 grid gap-5 lg:grid-cols-5">
+            <div className="space-y-4 lg:col-span-3">
+              <Input
+                label="Title / subject"
+                value={title}
+                onChange={(event) => setTitle(event.target.value)}
+                placeholder="e.g. Holiday delivery notice"
+                required
+                minLength={5}
+                maxLength={150}
+              />
+              <Textarea
+                label="Message"
+                value={message}
+                onChange={(event) => setMessage(event.target.value)}
+                rows={6}
+                placeholder="Write the information you want recipients to see."
+                required
+                minLength={5}
+                maxLength={2000}
+              />
+              <div className="grid gap-4 sm:grid-cols-2">
+                <div>
+                  <label htmlFor="admin-tone" className="mb-1.5 block text-sm font-medium text-ink-700">
+                    Notice tone
+                  </label>
+                  <select
+                    id="admin-tone"
+                    value={tone}
+                    onChange={(event) => setTone(event.target.value as 'info' | 'warning' | 'success')}
+                    className="w-full rounded-xl border border-stone-300 bg-white px-3.5 py-2.5 text-sm text-ink-900 shadow-sm focus:border-brand-500 focus:outline-none focus:ring-4 focus:ring-brand-500/12"
+                  >
+                    <option value="info">Information</option>
+                    <option value="warning">Important / warning</option>
+                    <option value="success">Good news</option>
+                  </select>
+                </div>
+                <Input
+                  label="Action link (optional)"
+                  value={link}
+                  onChange={(event) => setLink(event.target.value)}
+                  placeholder="/marketplace or https://…"
+                  hint="Users can open this from the alert or email."
+                  maxLength={300}
+                />
+              </div>
             </div>
 
-            <Input
-              label="Action Link (Optional)"
-              value={link}
-              onChange={(e) => setLink(e.target.value)}
-              placeholder="e.g. /marketplace or /orders"
-              hint="Link users will open when clicking the alert."
-            />
+            <aside className="lg:col-span-2">
+              <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-ink-500">Preview</p>
+              <div className="rounded-xl border border-stone-200 bg-stone-50 p-4">
+                <div className="flex gap-3 rounded-xl bg-white p-4 ring-1 ring-stone-200">
+                  <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-brand-50 text-brand-700" aria-hidden="true">
+                    {channel === 'email' ? <FaEnvelope className="size-4" /> : <FaBell className="size-4" />}
+                  </span>
+                  <div className="min-w-0">
+                    <p className="truncate text-sm font-semibold text-ink-900">{title || 'Your message title'}</p>
+                    <p className="mt-1 whitespace-pre-line break-words text-xs leading-relaxed text-ink-500">
+                      {message || 'Your message will appear here before you send it.'}
+                    </p>
+                  </div>
+                </div>
+                <p className="mt-3 text-[11px] leading-relaxed text-ink-500">
+                  {target === 'all'
+                    ? 'Audience: everyone on the platform.'
+                    : target === 'role'
+                      ? `Audience: all ${role}s.`
+                      : selectedUser
+                        ? `Audience: ${selectedUser.fullName}.`
+                        : 'Audience: select a user to continue.'}
+                </p>
+              </div>
+            </aside>
           </div>
 
-          <div className="pt-2 flex items-center justify-end">
-            <Button type="submit" size="lg" isLoading={isSending}>
-              Send Notification & Email
+          <div className="mt-6 flex flex-wrap items-center justify-end gap-3 border-t border-stone-100 pt-5">
+            <p className="mr-auto text-xs text-ink-500">Double-check the audience and channel before sending.</p>
+            <Button type="submit" size="lg" isLoading={isSending} disabled={!title.trim() || !message.trim() || (target === 'user' && !selectedUser)}>
+              {sendLabel}
             </Button>
           </div>
-        </form>
-      </div>
+        </section>
+      </form>
     </div>
   );
 }

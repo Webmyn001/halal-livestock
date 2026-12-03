@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import { requireSessionRole, verifyToken } from '../middleware/auth';
 import { validateBody } from '../middleware/validate';
+import { getVisitorAnalytics } from '../controllers/analyticsController';
 import {
   dashboardCounts,
   listAllDisputes,
@@ -29,6 +30,7 @@ export const adminRouter = Router();
 adminRouter.use(verifyToken, requireSessionRole('admin'));
 
 adminRouter.get('/counts', dashboardCounts);
+adminRouter.get('/analytics/visitors', getVisitorAnalytics);
 adminRouter.get('/users', listUsers);
 
 adminRouter.get('/complaints', listComplaints);

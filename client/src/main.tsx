@@ -4,7 +4,10 @@ import { BrowserRouter } from 'react-router-dom';
 import App from './App';
 import { AuthProvider } from './context/AuthContext';
 import { NotificationsProvider } from './context/NotificationsContext';
+import { trackVisit } from './services/analyticsService';
 import './index.css';
+
+trackVisit();
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

@@ -1,5 +1,16 @@
 import { request } from './apiClient';
-import type { AdminCounts, Complaint, Dispute, FarmerProfile, Order, PlatformInfo, Settlement, User } from '../types';
+import type {
+  AdminCounts,
+  AdminUserPage,
+  Complaint,
+  Dispute,
+  FarmerProfile,
+  Order,
+  PlatformInfo,
+  Settlement,
+  User,
+  VisitorAnalytics,
+} from '../types';
 
 export interface KycQueueEntry {
   id: string;
@@ -98,9 +109,24 @@ export const adminService = {
     await request<{ success: boolean }>({ method: 'DELETE', url: `/admin/listings/${id}` });
   },
 
-  async users(params: { role?: string; q?: string }): Promise<User[]> {
-    const data = await request<{ users: User[] }>({ method: 'GET', url: '/admin/users', params });
-    return data.users;
+  async users(params: {
+    role?: string;
+    verification?: string;
+    q?: string;
+    page?: number;
+    limit?: number;
+  }): Promise<AdminUserPage> {
+    const data = await request<AdminUserPage>({ method: 'GET', url: '/admin/users', params });
+    return data;
+  },
+
+  async visitorAnalytics(days = 14): Promise<VisitorAnalytics> {
+    const data = await request<{ analytics: VisitorAnalytics }>({
+      method: 'GET',
+      url: '/admin/analytics/visitors',
+      params: { days },
+    });
+    return data.analytics;
   },
 
   async settings(): Promise<PlatformInfo> {

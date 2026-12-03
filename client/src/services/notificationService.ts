@@ -1,10 +1,11 @@
 import { request } from './apiClient';
-import type { AppNotification } from '../types';
+import type { AppNotification, BroadcastChannel, BroadcastResult } from '../types';
 
 export interface SendNotificationPayload {
   target: 'user' | 'role' | 'all';
   userId?: string;
   role?: 'buyer' | 'farmer' | 'admin' | 'all';
+  channel?: BroadcastChannel;
   title: string;
   message: string;
   tone?: 'info' | 'warning' | 'success';
@@ -43,8 +44,8 @@ export const notificationService = {
     });
   },
 
-  async adminSend(payload: SendNotificationPayload): Promise<{ sent: boolean; recipientsNotified: number; message: string }> {
-    return request<{ sent: boolean; recipientsNotified: number; message: string }>({
+  async adminSend(payload: SendNotificationPayload): Promise<BroadcastResult> {
+    return request<BroadcastResult>({
       method: 'POST',
       url: '/notifications/admin/send',
       data: payload,

@@ -27,9 +27,9 @@ const escapeForRegex = (value: string) => value.replace(/[.*+?^${}()|[\]\\]/g, '
 
 export async function dashboardCounts(req: Request, res: Response): Promise<void> {
   const [
-    buyers,
-    farmers,
-    drivers,
+    activeBuyers,
+    activeFarmers,
+    activeDrivers,
     activeListings,
     awaitingPayment,
     funded,
@@ -46,6 +46,17 @@ export async function dashboardCounts(req: Request, res: Response): Promise<void
     openDisputes,
     kycWaiting,
     money,
+    totalUsers,
+    activeUsers,
+    emailVerifiedTotal,
+    totalBuyers,
+    totalFarmers,
+    totalDrivers,
+    adminUsers,
+    emailVerifiedBuyers,
+    emailVerifiedFarmers,
+    kycApprovedFarmers,
+    kycRejectedFarmers,
   ] = await Promise.all([
     User.countDocuments({ role: 'buyer', isActive: true }),
     User.countDocuments({ role: 'farmer', isActive: true }),
@@ -68,15 +79,27 @@ export async function dashboardCounts(req: Request, res: Response): Promise<void
     Settlement.aggregate([
       { $group: { _id: '$status', totalKobo: { $sum: '$netKobo' }, count: { $sum: 1 } } },
     ]),
+    User.countDocuments({}),
+    User.countDocuments({ isActive: true }),
+    User.countDocuments({ isEmailVerified: true }),
+    User.countDocuments({ role: 'buyer' }),
+    User.countDocuments({ role: 'farmer' }),
+    User.countDocuments({ role: 'driver' }),
+    User.countDocuments({ role: 'admin' }),
+    User.countDocuments({ role: 'buyer', isEmailVerified: true }),
+    User.countDocuments({ role: 'farmer', isEmailVerified: true }),
+    User.countDocuments({ role: 'farmer', 'farmerProfile.status': 'approved' }),
+    User.countDocuments({ role: 'farmer', 'farmerProfile.status': 'rejected' }),
   ]);
 
   const payoutRow = (status: string) => money.find((row) => row._id === status);
 
   sendSuccess(res, {
     counts: {
-      buyers,
-      farmers,
-      drivers,
+      // Kept for older admin clients; these are the active role counts.
+      buyers: activeBuyers,
+      farmers: activeFarmers,
+      drivers: activeDrivers,
       activeListings,
       orders: {
         awaitingPayment,
@@ -94,6 +117,24 @@ export async function dashboardCounts(req: Request, res: Response): Promise<void
       openComplaints,
       openDisputes,
       kycWaiting,
+      users: {
+        total: totalUsers,
+        active: activeUsers,
+        inactive: Math.max(0, totalUsers - activeUsers),
+        buyers: totalBuyers,
+        farmers: totalFarmers,
+        drivers: totalDrivers,
+        admins: adminUsers,
+        activeBuyers,
+        activeFarmers,
+        activeDrivers,
+        emailVerified: emailVerifiedTotal,
+        emailVerifiedBuyers,
+        emailVerifiedFarmers,
+        kycApprovedFarmers,
+        kycSubmittedFarmers: kycWaiting,
+        kycRejectedFarmers,
+      },
       payouts: {
         pendingKobo: payoutRow('pending')?.totalKobo ?? 0,
         heldKobo: payoutRow('held')?.totalKobo ?? 0,
@@ -372,6 +413,13 @@ export async function listUsers(req: Request, res: Response): Promise<void> {
   const query = userListQuerySchema.parse(req.query) as UserListQuery;
   const filter: Record<string, unknown> = {};
   if (query.role) filter.role = query.role;
+  if (query.verification === 'active') filter.isActive = true;
+  if (query.verification === 'inactive') filter.isActive = false;
+  if (query.verification === 'email_verified') filter.isEmailVerified = true;
+  if (query.verification === 'email_unverified') filter.isEmailVerified = false;
+  if (query.verification === 'kyc_approved') filter['farmerProfile.status'] = 'approved';
+  if (query.verification === 'kyc_submitted') filter['farmerProfile.status'] = 'submitted';
+  if (query.verification === 'kyc_rejected') filter['farmerProfile.status'] = 'rejected';
   if (query.q) {
     const pattern = new RegExp(escapeForRegex(query.q), 'i');
     filter.$or = [{ fullName: pattern }, { email: pattern }, { phoneNumber: pattern }];

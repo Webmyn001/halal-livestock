@@ -400,6 +400,25 @@ export interface PlatformInfo {
   maintenanceNote?: string;
 }
 
+export interface AdminUserCounts {
+  total: number;
+  active: number;
+  inactive: number;
+  buyers: number;
+  farmers: number;
+  drivers: number;
+  admins: number;
+  activeBuyers: number;
+  activeFarmers: number;
+  activeDrivers: number;
+  emailVerified: number;
+  emailVerifiedBuyers: number;
+  emailVerifiedFarmers: number;
+  kycApprovedFarmers: number;
+  kycSubmittedFarmers: number;
+  kycRejectedFarmers: number;
+}
+
 export interface AdminCounts {
   buyers: number;
   farmers: number;
@@ -409,5 +428,42 @@ export interface AdminCounts {
   openComplaints: number;
   openDisputes: number;
   kycWaiting: number;
+  users: AdminUserCounts;
   payouts: { pendingKobo: number; heldKobo: number; releasedKobo: number };
+}
+
+export interface AdminUserPage {
+  users: User[];
+  total: number;
+  page: number;
+  pages: number;
+}
+
+export type BroadcastChannel = 'in_app' | 'email' | 'both';
+
+export interface BroadcastResult {
+  sent: boolean;
+  channel: BroadcastChannel;
+  inAppRecipients: number;
+  emailRecipients: number;
+  recipientsNotified: number;
+  message: string;
+}
+
+export interface VisitorDay {
+  date: string;
+  label: string;
+  fullLabel: string;
+  visitors: number;
+}
+
+export interface VisitorAnalytics {
+  days: number;
+  timezone: string;
+  todayVisitors: number;
+  periodVisitors: number;
+  uniqueVisitors: number;
+  averageVisitors: number;
+  peakVisitors: number;
+  series: VisitorDay[];
 }

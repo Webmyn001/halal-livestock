@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import { adminRouter } from './adminRoutes';
+import { analyticsRouter } from './analyticsRoutes';
 import { authRouter } from './authRoutes';
 import { chatRouter } from './chatRoutes';
 import { deliveryRouter } from './deliveryRoutes';
@@ -17,6 +18,7 @@ export const apiRouter = Router();
 
 apiRouter.get('/platform', publicSettings);
 
+apiRouter.use('/analytics', analyticsRouter);
 apiRouter.use('/auth', authRouter);
 apiRouter.use('/users', userRouter);
 apiRouter.use('/listings', listingRouter);
