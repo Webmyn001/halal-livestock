@@ -100,6 +100,30 @@ export function requireSessionRole(...roles: UserRole[]): RequestHandler {
   };
 }
 
+/** Every marketplace listing must belong to a farm an admin has actually reviewed and approved. */
+export const requireApprovedFarmer: RequestHandler = async (req, _res, next) => {
+  if (!req.user) {
+    next(ApiError.unauthorized('Authentication required'));
+    return;
+  }
+  if (req.user.role !== 'farmer') {
+    next(ApiError.forbidden('Only farmers can post livestock'));
+    return;
+  }
+
+  const farmer = await User.findById(req.user.userId).select('isActive deletedAt farmerProfile.status').lean();
+  if (!farmer || !farmer.isActive || farmer.deletedAt) {
+    next(ApiError.unauthorized('This account can no longer be used'));
+    return;
+  }
+  if (farmer.farmerProfile?.status !== 'approved') {
+    next(ApiError.forbidden('Verify your farm and get approval before posting livestock.'));
+    return;
+  }
+
+  next();
+};
+
 /** The review team only reads submissions from an address we know belongs to the farmer. */
 export const requireEmailVerified: RequestHandler = async (req, _res, next) => {
   if (!req.user) {

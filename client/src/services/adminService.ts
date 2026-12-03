@@ -120,6 +120,10 @@ export const adminService = {
     return data;
   },
 
+  async deleteUser(id: string, reason?: string): Promise<void> {
+    await request<{ deleted: boolean }>({ method: 'DELETE', url: `/admin/users/${id}`, data: { reason } });
+  },
+
   async visitorAnalytics(days = 14): Promise<VisitorAnalytics> {
     const data = await request<{ analytics: VisitorAnalytics }>({
       method: 'GET',

@@ -10,7 +10,7 @@ import {
   removeListingPhoto,
   updateListing,
 } from '../controllers/listingController';
-import { requireRole, attachUserIfPresent, verifyToken } from '../middleware/auth';
+import { requireApprovedFarmer, requireRole, attachUserIfPresent, verifyToken } from '../middleware/auth';
 import { validateBody } from '../middleware/validate';
 import { imageUpload, MAX_IMAGE_FILES } from '../services/imageStore';
 import { createListingSchema, updateListingSchema } from '../validation/listingSchemas';
@@ -39,6 +39,7 @@ listingRouter.get('/:id', attachUserIfPresent, getListing);
 listingRouter.post(
   '/',
   requireRole('farmer'),
+  requireApprovedFarmer,
   writeLimiter,
   imageUpload.array('images', MAX_IMAGE_FILES),
   validateBody(createListingSchema),

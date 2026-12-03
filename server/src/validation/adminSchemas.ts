@@ -17,6 +17,10 @@ export const releaseSettlementSchema = z.object({
   payoutEvidence: z.string().trim().max(1000).optional(),
 });
 
+export const deleteUserSchema = z.object({
+  reason: z.string().trim().max(500).optional(),
+});
+
 export const settingsSchema = z
   .object({
     commissionBps: z.coerce.number().int().min(0).max(5_000),
@@ -72,6 +76,7 @@ export const adminNotificationSchema = z
 
 export type ReviewComplaintInput = z.infer<typeof reviewComplaintSchema>;
 export type ReviewKycInput = z.infer<typeof reviewKycSchema>;
+export type DeleteUserInput = z.infer<typeof deleteUserSchema>;
 export type SettingsInput = z.infer<typeof settingsSchema>;
 export type UserListQuery = z.infer<typeof userListQuerySchema>;
 export type AdminNotificationInput = z.infer<typeof adminNotificationSchema>;

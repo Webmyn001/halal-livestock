@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import {
-  FaArrowRight,
   FaBell,
   FaChartLine,
   FaCircleCheck,
@@ -44,6 +43,7 @@ import { formatDate, formatDateTime, formatNaira } from '../../utils/format';
 import { UNIT_LABELS } from '../../utils/listingMeta';
 import {
   DISPUTE_REASON_LABELS,
+  ID_TYPE_LABELS,
   KYC_STATUS_LABELS,
   ORDER_STATUS_LABELS,
   orderStatusStyle,
@@ -1012,7 +1012,14 @@ function FarmsTab() {
               <dl className="mt-4 grid gap-x-6 gap-y-2 text-xs sm:grid-cols-2">
                 <Line label="Address" value={`${row.profile?.address ?? ''}, ${row.profile?.town ?? ''}`} />
                 <Line label="State" value={row.profile?.state ?? ''} />
-                <Line label="ID" value={`${row.profile?.idType ?? ''} ${row.profile?.idNumber ?? ''}`} />
+                <Line
+                  label="ID"
+                  value={
+                    row.profile?.idType
+                      ? `${ID_TYPE_LABELS[row.profile.idType] ?? row.profile.idType} ${row.profile?.idNumber ?? ''}`.trim()
+                      : 'Not provided'
+                  }
+                />
                 <Line label="CAC" value={row.profile?.cacNumber ?? 'None'} />
                 <Line label="Bank" value={row.profile?.bankName ?? ''} />
                 <Line label="Account name" value={row.profile?.accountName ?? ''} />
@@ -1020,20 +1027,9 @@ function FarmsTab() {
                 <Line label="Business" value={row.profile?.businessName ?? 'None'} />
               </dl>
 
-              {row.profile?.documentUrl ? (
-                <a
-                  href={row.profile.documentUrl}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="mt-4 inline-block text-xs font-semibold text-brand-700 underline"
-                >
-                  Open the identity document
-                </a>
-              ) : (
-                <p className="mt-3 text-xs text-amber-800">
-                  No document photo was attached. You can still approve the details or ask for one in the note.
-                </p>
-              )}
+              <p className="mt-3 text-xs text-ink-500">
+                No identity photo is collected. Confirm the phone number, farm address and bank account before approving.
+              </p>
 
               {row.profile?.status === 'submitted' ? (
                 <div className="mt-4 space-y-3">
@@ -1116,7 +1112,9 @@ function UsersTab({ onMessageUser }: { onMessageUser: (user: User) => void }) {
   const [verification, setVerification] = useState('all');
   const [page, setPage] = useState(1);
   const [error, setError] = useState('');
+  const [problem, setProblem] = useState('');
   const [loading, setLoading] = useState(true);
+  const [busyId, setBusyId] = useState<string | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -1149,6 +1147,33 @@ function UsersTab({ onMessageUser }: { onMessageUser: (user: User) => void }) {
       clearTimeout(timer);
     };
   }, [q, role, verification, page]);
+
+  async function handleDelete(user: User) {
+    if (user.role === 'admin' || user.role === 'driver') return;
+    const confirmed = window.confirm(
+      `Delete ${user.fullName}? This removes their sign-in access and hides their farm listings. Order and payout records stay for records.`
+    );
+    if (!confirmed) return;
+    setBusyId(user.id);
+    setProblem('');
+    try {
+      await adminService.deleteUser(user.id);
+      setRows((current) =>
+        current
+          ? {
+              ...current,
+              users: current.users.map((row) =>
+                row.id === user.id ? { ...row, isActive: false, deletedAt: new Date().toISOString() } : row
+              ),
+            }
+          : current
+      );
+    } catch (err) {
+      setProblem(err instanceof ApiRequestError ? err.message : 'That account could not be deleted.');
+    } finally {
+      setBusyId(null);
+    }
+  }
 
   const selectClass =
     'w-full rounded-xl border border-stone-300 bg-white px-3.5 py-2.5 text-sm text-ink-900 shadow-sm focus:border-brand-500 focus:outline-none focus:ring-4 focus:ring-brand-500/12';
@@ -1214,6 +1239,7 @@ function UsersTab({ onMessageUser }: { onMessageUser: (user: User) => void }) {
           </label>
         </div>
 
+        {problem ? <div className="mt-5"><Alert tone="error">{problem}</Alert></div> : null}
         {error ? <div className="mt-5"><LoadError message={error} /></div> : null}
 
         {!error && !rows && loading ? <Loading /> : null}
@@ -1264,16 +1290,30 @@ function UsersTab({ onMessageUser }: { onMessageUser: (user: User) => void }) {
                           </div>
                         </td>
                         <td className="border-b border-stone-100 py-4 pr-4">
-                          <AdminBadge tone={user.isActive ? 'success' : 'muted'}>{user.isActive ? 'Active' : 'Inactive'}</AdminBadge>
+                          <AdminBadge tone={user.deletedAt ? 'danger' : user.isActive ? 'success' : 'muted'}>
+                            {user.deletedAt ? 'Deleted' : user.isActive ? 'Active' : 'Inactive'}
+                          </AdminBadge>
                         </td>
                         <td className="border-b border-stone-100 py-4 pr-4 text-xs text-ink-500">
                           <p>Joined {formatDate(user.createdAt)}</p>
                           <p className="mt-0.5">Last login {user.lastLogin ? formatDateTime(user.lastLogin) : 'Never'}</p>
                         </td>
                         <td className="border-b border-stone-100 py-4 text-right">
-                          <Button size="sm" variant="secondary" onClick={() => onMessageUser(user)}>
-                            Message user <FaArrowRight aria-hidden="true" className="size-3" />
-                          </Button>
+                          <div className="flex justify-end gap-2">
+                            <Button size="sm" variant="secondary" onClick={() => onMessageUser(user)}>
+                              Message
+                            </Button>
+                            {(user.role === 'buyer' || user.role === 'farmer') && !user.deletedAt ? (
+                              <Button
+                                size="sm"
+                                variant="danger"
+                                isLoading={busyId === user.id}
+                                onClick={() => handleDelete(user)}
+                              >
+                                Delete
+                              </Button>
+                            ) : null}
+                          </div>
                         </td>
                       </tr>
                     );

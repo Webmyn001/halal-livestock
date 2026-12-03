@@ -13,13 +13,21 @@ import { Settlement, toPublicSettlement } from '../models/Settlement';
 import { User, toPublicUser, type KycStatus } from '../models/User';
 import { releaseSettlement, refundOrder } from '../services/orderFlow';
 import { sendSupportReply } from '../services/supportMessages';
+import { deleteUserAccount } from '../services/userDeletionService';
 import type {
+  DeleteUserInput,
   ReviewComplaintInput,
   ReviewKycInput,
   SettingsInput,
   UserListQuery,
 } from '../validation/adminSchemas';
-import { reviewComplaintSchema, reviewKycSchema, settingsSchema, userListQuerySchema } from '../validation/adminSchemas';
+import {
+  deleteUserSchema,
+  reviewComplaintSchema,
+  reviewKycSchema,
+  settingsSchema,
+  userListQuerySchema,
+} from '../validation/adminSchemas';
 import { resolveDisputeSchema, type ResolveDisputeInput } from '../validation/disputeSchemas';
 import { moderateListingSchema } from '../validation/listingSchemas';
 
@@ -439,6 +447,12 @@ export async function listUsers(req: Request, res: Response): Promise<void> {
     pages: Math.max(1, Math.ceil(total / query.limit)),
     total,
   });
+}
+
+export async function deleteUser(req: Request, res: Response): Promise<void> {
+  const input = deleteUserSchema.parse(req.body) as DeleteUserInput;
+  await deleteUserAccount(String(req.params.id), req.user!.userId, input.reason);
+  sendSuccess(res, { deleted: true });
 }
 
 export async function readSettings(req: Request, res: Response): Promise<void> {

@@ -4,6 +4,7 @@ import { validateBody } from '../middleware/validate';
 import { getVisitorAnalytics } from '../controllers/analyticsController';
 import {
   dashboardCounts,
+  deleteUser,
   listAllDisputes,
   listAllOrders,
   listComplaints,
@@ -19,7 +20,13 @@ import {
   writeSettings,
 } from '../controllers/adminController';
 import { deleteListing } from '../controllers/listingController';
-import { releaseSettlementSchema, reviewComplaintSchema, reviewKycSchema, settingsSchema } from '../validation/adminSchemas';
+import {
+  deleteUserSchema,
+  releaseSettlementSchema,
+  reviewComplaintSchema,
+  reviewKycSchema,
+  settingsSchema,
+} from '../validation/adminSchemas';
 import {
   moderateListingSchema,
 } from '../validation/listingSchemas';
@@ -32,6 +39,7 @@ adminRouter.use(verifyToken, requireSessionRole('admin'));
 adminRouter.get('/counts', dashboardCounts);
 adminRouter.get('/analytics/visitors', getVisitorAnalytics);
 adminRouter.get('/users', listUsers);
+adminRouter.delete('/users/:id', validateBody(deleteUserSchema), deleteUser);
 
 adminRouter.get('/complaints', listComplaints);
 adminRouter.patch('/complaints/:id', validateBody(reviewComplaintSchema), reviewComplaint);

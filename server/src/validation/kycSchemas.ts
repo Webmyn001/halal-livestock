@@ -15,8 +15,8 @@ const optionalText = (max: number) =>
     .transform((value) => (value && value.length > 0 ? value : undefined));
 
 /**
- * Everything needed to pay a farmer out. The document photo is optional because a lot of farmers
- * in the state photograph an ID on a phone badly; an admin can still ask for it later.
+ * Everything needed to pay a farmer out. An ID is optional: reviewers confirm the phone number,
+ * farm address and bank account instead. No document photo is collected any more.
  */
 export const submitKycSchema = z
   .object({
@@ -25,8 +25,9 @@ export const submitKycSchema = z
     address: z.string().trim().min(6).max(200),
     town: z.string().trim().min(2).max(60),
     state: z.string().trim().min(2).max(60),
-    idType: z.enum(ID_TYPES, { message: 'Choose the ID you have' }),
-    idNumber: z.string().trim().min(4).max(40),
+    // ID is optional. Staff confirm the phone number, farm address and bank details instead.
+    idType: z.enum(ID_TYPES).optional(),
+    idNumber: z.string().trim().min(4).max(40).optional(),
     cacNumber: optionalText(40),
     bankName: z.string().trim().min(2).max(60),
     accountName: z.string().trim().min(2).max(120),

@@ -7,6 +7,7 @@ import { Input } from '../../components/common/Input';
 import { Textarea } from '../../components/common/Textarea';
 import { PhotoPicker } from '../../components/marketplace/PhotoPicker';
 import { ApiRequestError } from '../../services/apiClient';
+import { useAuth } from '../../hooks/useAuth';
 import { listingService } from '../../services/listingService';
 import {
   LISTING_SPECIES,
@@ -49,6 +50,7 @@ function Choice({
 }
 
 export function PostLivestockPage() {
+  const { user } = useAuth();
   const navigate = useNavigate();
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
@@ -108,6 +110,22 @@ export function PostLivestockPage() {
         My dashboard
       </Link>
 
+      {!user?.isKycApproved ? (
+        <div className="mt-6 max-w-2xl">
+          <Alert tone="info" title="Verify your farm before posting">
+            Every livestock listing has to come from an approved farm. Complete farm verification and wait for the admin
+            decision first — it is free.
+            <div className="mt-4">
+              <Link
+                to="/farmer/verify-farm"
+                className="inline-flex rounded-xl bg-brand-600 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-brand-700"
+              >
+                Verify my farm
+              </Link>
+            </div>
+          </Alert>
+        </div>
+      ) : (
       <div className="mt-6 grid gap-9 lg:grid-cols-[1.5fr_1fr] lg:items-start">
         <div className="min-w-0">
           <p className="eyebrow">Farmer tool</p>
@@ -312,6 +330,7 @@ export function PostLivestockPage() {
           </div>
         </aside>
       </div>
+      )}
     </div>
   );
 }

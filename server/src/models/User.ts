@@ -40,7 +40,11 @@ export interface IUser {
   fullName: string;
   isEmailVerified: boolean;
   isActive: boolean;
-  /** Bumped whenever a session must die immediately, e.g. after a password reset. */
+  /** Set by an admin delete. Orders and payouts keep the id, but the account cannot sign in. */
+  deletedAt?: Date;
+  deletedBy?: string;
+  deletionReason?: string;
+  /** Bumped whenever a session must die immediately, e.g. after a password reset or deletion. */
   tokenVersion: number;
   farmerProfile?: IFarmerProfile;
   lastLogin?: Date;
@@ -93,6 +97,9 @@ const userSchema = new Schema<IUser, UserModel, IUserMethods>(
     fullName: { type: String, required: true, trim: true, maxlength: 120 },
     isEmailVerified: { type: Boolean, default: false },
     isActive: { type: Boolean, default: true },
+    deletedAt: { type: Date, index: true },
+    deletedBy: String,
+    deletionReason: { type: String, trim: true, maxlength: 500 },
     tokenVersion: { type: Number, default: 0 },
     farmerProfile: farmerProfileSchema,
     lastLogin: Date,
@@ -147,6 +154,7 @@ export function toPublicUser(user: UserDoc) {
     /** Payouts need more than a verified phone, so the two states are reported apart. */
     isKycApproved: user.farmerProfile?.status === 'approved',
     isActive: user.isActive,
+    deletedAt: user.deletedAt,
     farmerProfile: toPublicFarmerProfile(user.farmerProfile),
     lastLogin: user.lastLogin,
     createdAt: user.createdAt,

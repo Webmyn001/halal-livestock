@@ -33,6 +33,7 @@ export interface User {
   isKycApproved?: boolean;
   farmerProfile?: FarmerProfile | null;
   isActive: boolean;
+  deletedAt?: string | null;
   lastLogin?: string | null;
   createdAt: string;
 }

@@ -86,8 +86,8 @@ export function FarmerDashboardPage() {
         {error ? <Alert tone="error">{error}</Alert> : null}
 
         {!verified ? (
-          <Alert tone="info" title="Verification required for payouts">
-            You can post livestock now, but payouts are released only to verified farms.{' '}
+          <Alert tone="info" title="Verify your farm to start selling">
+            Posting livestock and receiving payouts both need an approved farm.{' '}
             <Link to="/farmer/verify-farm" className="font-semibold underline">Complete farm verification</Link>.
           </Alert>
         ) : null}
