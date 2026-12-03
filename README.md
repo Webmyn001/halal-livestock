@@ -463,6 +463,7 @@ at each other:
 | API web service | `CLIENT_ORIGIN` | Allowed web origins, comma separated, no trailing slash. Include the Render web URL and custom domain, e.g. `https://halallivestock.com.ng,https://www.halallivestock.com.ng,https://halal-livestock-icir.onrender.com` |
 | API web service | `PUBLIC_APP_URL` | Canonical web URL used in email links and payment return URLs, e.g. `https://halallivestock.com.ng` |
 | API web service | `PUBLIC_API_URL` | The API URL, e.g. `https://halal-livestocks-api.onrender.com`. Only matters for image URLs |
+| API web service | `JWT_EXPIRES_IN` | Optional. Defaults to `365d` so returned users stay signed in; set it here only to override that |
 | Static site | `VITE_API_BASE_URL` | The API URL **plus** `/api/v1`, e.g. `https://halal-livestocks-api.onrender.com/api/v1` |
 
 `VITE_API_BASE_URL` is baked into the bundle when Vite builds, not read at runtime, so changing it needs a redeploy of

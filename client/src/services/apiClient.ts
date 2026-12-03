@@ -1,13 +1,42 @@
 import axios, { type AxiosRequestConfig } from 'axios';
-import type { FieldError } from '../types';
+import type { FieldError, User } from '../types';
 
 const TOKEN_KEY = 'hl.auth.token';
+const USER_KEY = 'hl.auth.user';
 
 export const tokenStore = {
   get: () => localStorage.getItem(TOKEN_KEY),
   set: (token: string) => localStorage.setItem(TOKEN_KEY, token),
   clear: () => localStorage.removeItem(TOKEN_KEY),
 };
+
+/**
+ * A cached copy of the last known account lets the app paint the signed-in UI immediately on a
+ * return visit. It is never trusted for authorization: the API still checks the token and account
+ * on every request.
+ */
+export const userStore = {
+  get: (): User | null => {
+    const raw = localStorage.getItem(USER_KEY);
+    if (!raw) return null;
+    try {
+      return JSON.parse(raw) as User;
+    } catch {
+      localStorage.removeItem(USER_KEY);
+      return null;
+    }
+  },
+  set: (user: User) => localStorage.setItem(USER_KEY, JSON.stringify(user)),
+  clear: () => localStorage.removeItem(USER_KEY),
+};
+
+export const AUTH_INVALID_EVENT = 'hl:auth-invalid';
+
+/** Explicit logout also removes the cached account so the next visit starts signed out. */
+export function clearStoredSession(): void {
+  tokenStore.clear();
+  userStore.clear();
+}
 
 export class ApiRequestError extends Error {
   readonly status?: number;
@@ -26,6 +55,11 @@ export class ApiRequestError extends Error {
   errorFor(field: string): string | undefined {
     return this.fieldErrors.find((entry) => entry.field === field)?.message;
   }
+
+  /** A 401 is the only failure that means the stored session itself is no longer valid. */
+  isUnauthorized(): boolean {
+    return this.status === 401 || this.code === 'UNAUTHORIZED';
+  }
 }
 
 /**
@@ -41,6 +75,33 @@ api.interceptors.request.use((config) => {
   if (token) config.headers.Authorization = `Bearer ${token}`;
   return config;
 });
+
+/** Sign-in and password-reset attempts can return 401 without invalidating an existing session. */
+function isAuthEntryRequest(url?: string): boolean {
+  return Boolean(
+    url &&
+      /^\/auth\/(login|register|forgot-password|resend-verification|reset-password|verify-email)(\/|$)/.test(url)
+  );
+}
+
+// Any other 401 means the API rejected the stored token (expired, suspended, deleted account or a
+// password reset), so clear it and let the AuthProvider move the UI to signed-out.
+api.interceptors.response.use(
+  (response) => response,
+  (error: unknown) => {
+    if (
+      axios.isAxiosError(error) &&
+      error.response?.status === 401 &&
+      !isAuthEntryRequest(error.config?.url)
+    ) {
+      clearStoredSession();
+      if (typeof window !== 'undefined') {
+        window.dispatchEvent(new Event(AUTH_INVALID_EVENT));
+      }
+    }
+    return Promise.reject(error);
+  }
+);
 
 /** Calls the API and unwraps the server's { success, data } envelope. */
 export async function request<T>(config: AxiosRequestConfig): Promise<T> {

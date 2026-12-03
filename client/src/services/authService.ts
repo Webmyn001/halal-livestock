@@ -1,16 +1,18 @@
-import { request, tokenStore } from './apiClient';
+import { clearStoredSession, request, tokenStore, userStore } from './apiClient';
 import type { LoginPayload, RegisterPayload, Session, User } from '../types';
 
 export const authService = {
   async register(payload: RegisterPayload): Promise<Session> {
     const data = await request<Session>({ method: 'POST', url: '/auth/register', data: payload });
     tokenStore.set(data.token);
+    userStore.set(data.user);
     return data;
   },
 
   async login(payload: LoginPayload): Promise<Session> {
     const data = await request<Session>({ method: 'POST', url: '/auth/login', data: payload });
     tokenStore.set(data.token);
+    userStore.set(data.user);
     return data;
   },
 
@@ -42,6 +44,6 @@ export const authService = {
   },
 
   logout(): void {
-    tokenStore.clear();
+    clearStoredSession();
   },
 };

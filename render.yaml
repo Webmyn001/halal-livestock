@@ -35,6 +35,10 @@ services:
         sync: false
       - key: JWT_SECRET
         sync: false
+      # Keep sessions long-lived so returning users do not sign in again. Every request still
+      # re-checks the account, so suspension, deletion and password resets end access early.
+      - key: JWT_EXPIRES_IN
+        value: 365d
       # Allowed web origins, comma separated, no trailing slash. Include Render web URL + custom domain.
       - key: CLIENT_ORIGIN
         sync: false

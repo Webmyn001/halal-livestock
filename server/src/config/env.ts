@@ -10,7 +10,9 @@ const envSchema = z.object({
   JWT_SECRET: z
     .string()
     .min(32, 'JWT_SECRET must be at least 32 characters of high-entropy randomness'),
-  JWT_EXPIRES_IN: z.string().default('1d'),
+  // Long-lived by default so a normal visit does not require a fresh sign-in. The account is still
+  // re-checked on every request, so suspension, deletion and password resets end sessions early.
+  JWT_EXPIRES_IN: z.string().default('365d'),
   CLIENT_ORIGIN: z.string().default('http://localhost:5173'),
   BCRYPT_SALT_ROUNDS: z.coerce.number().int().min(10).max(15).default(12),
 
