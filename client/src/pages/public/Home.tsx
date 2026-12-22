@@ -3,54 +3,63 @@ import { Button } from '../../components/common/Button';
 import { useAuth } from '../../hooks/useAuth';
 import { dashboardPath } from '../../components/layout/Navbar';
 
-const HERO_CHIPS = ['No registration fee', 'No listing fee', 'No messaging fee'];
+const HERO_CHIPS = ['Agent-verified suppliers', 'Clear price per unit', 'Pay only on platform'];
 
 const CATEGORIES = [
   {
-    name: 'Sheep & Goats',
+    name: 'Live Livestock',
     image: '/images/sheep.jpg',
-    alt: 'A flock of sheep being walked home past rural buildings',
-    body: 'Balami, Yankasa, West African Dwarf and mixed breeds, sold live or halal processed.',
+    alt: 'Sheep at a local farm',
+    body: 'Cattle, goats, sheep and poultry from verified local suppliers. Available now.',
+    note: 'Available now',
   },
   {
-    name: 'Poultry',
-    image: '/images/poultry.jpg',
-    alt: 'Broiler chickens inside a well kept poultry house',
-    body: 'Broilers, layers and noiler birds by the crate or carton, ready for dispatch.',
+    name: 'Frozen Poultry',
+    image: 'https://images.unsplash.com/photo-1607623814075-e51df1bdc82f?auto=format&fit=crop&w=900&q=80',
+    alt: 'Fresh poultry prepared for cold-chain handling',
+    body: 'Whole chicken, parts and cartons listed by confirmed suppliers with clear unit pricing.',
+    note: 'Phased rollout',
   },
   {
-    name: 'Rabbit',
-    image: '/images/rabbit.jpg',
-    alt: 'A doe rabbit resting with her young in a hutch',
-    body: 'Growers, does and litters from small stock raisers around Ibadan.',
+    name: 'Frozen Fish',
+    image: 'https://images.unsplash.com/photo-1519708227418-c8fd9a32b7a2?auto=format&fit=crop&w=900&q=80',
+    alt: 'Fresh fish on ice at a market',
+    body: 'Frozen fish sourced through onboarded suppliers. Stock is shown only when confirmed.',
+    note: 'Phased rollout',
   },
 ];
 
 const STEPS = [
   {
-    title: 'Choose from verified farmers',
-    body: 'Every farmer submits identity, farm and bank details, and an admin approves them before the verified badge appears.',
+    title: 'Supplier is onboarded by a field agent',
+    body: 'An approved HalalLivestock field agent registers the supplier, captures a signed registration form, and submits details for admin review before listings go live.',
   },
   {
-    title: 'Pay once, safely',
-    body: 'You pay through Paystack and we hold the money. The farmer sees the order is funded without ever needing to chase you.',
+    title: 'Buyer checks real stock and price',
+    body: 'Browse by category, location and supplier. See price per unit, availability, and last confirmation time. Request confirmation when stock is stale.',
   },
   {
-    title: 'Inspect, then confirm receipt',
-    body: 'Once you check and count your stock, tap "Confirm Receipt" in the app. That confirmation releases the payout to the farmer.',
+    title: 'Pay safely, confirm receipt',
+    body: 'Pay product amount plus the HalalLivestock platform fee through checkout. Delivery/pickup is arranged separately. Confirm receipt before payout is released.',
   },
 ];
 
-const FARMER_POINTS = [
-  'Suppliers register through approved HalalLivestock field agents (no self-serve supplier account needed).',
-  'Set clear prices by unit (kg, piece, crate, head) and keep stock freshness visible.',
-  'Get paid after confirmed delivery/pickup, with platform fees shown separately.',
+const SUPPLIER_POINTS = [
+  'No supplier self-serve account needed — a HalalLivestock field agent registers and manages your listings.',
+  'Your business profile, products, and bank details are handled separately for accuracy and safety.',
+  'Stock is updated by the assigned agent so buyers see clear availability and price per unit.',
+];
+
+const AGENT_POINTS = [
+  'Register local suppliers, collect signed registration forms, and keep product/stock information fresh.',
+  'Earn commission from HalalLivestock platform fees on completed sales (not from product price).',
+  'Work within assigned supplier scope with transparent admin oversight.',
 ];
 
 const BUYER_POINTS = [
-  'See the farm, the town and the form of the livestock on every listing, live or halal processed.',
-  'Compare several farms in one town instead of relying on one middleman.',
-  'Raise a dispute with photos if livestock arrives injured, short or never.',
+  'Buy from verified local suppliers with visible location, unit price, and stock confirmation status.',
+  'Compare similar products by price, location, and availability before ordering.',
+  'Report issues with evidence if goods are missing, wrong, or not delivered as agreed.',
 ];
 
 export function HomePage() {
@@ -62,8 +71,8 @@ export function HomePage() {
       <section className="relative isolate overflow-hidden bg-brand-900">
         <img
           src="/images/hero.jpg"
-          alt="A herd of sheep and goats sheltered on a farm"
-          className="absolute inset-0 size-full object-cover opacity-45"
+          alt="Livestock and farm produce sourcing in Nigeria"
+          className="absolute inset-0 size-full object-cover opacity-40"
           width="1600"
           height="1067"
           fetchPriority="high"
@@ -71,12 +80,12 @@ export function HomePage() {
         <div className="absolute inset-0 bg-gradient-to-t from-brand-900 via-brand-900/85 to-brand-900/40" />
 
         <div className="page-shell relative py-24 sm:py-32">
-          <p className="eyebrow text-gold-300">Ibadan, Oyo State, Nigeria</p>
-          <h1 className="mt-4 max-w-3xl text-balance text-4xl font-bold leading-[1.08] text-white sm:text-5xl lg:text-6xl">
-            Buy from verified local suppliers you can actually trust
+          <p className="eyebrow text-gold-300">Community sourcing across Nigeria, starting locally</p>
+          <h1 className="mt-4 max-w-4xl text-balance text-4xl font-bold leading-[1.08] text-white sm:text-5xl lg:text-6xl">
+            A trusted local market for livestock and essential food supplies
           </h1>
           <p className="mt-5 max-w-2xl text-lg leading-relaxed text-brand-100">
-            Livestock now, with frozen poultry and fish rolling out in phases. Suppliers are onboarded by approved field agents, prices are shown clearly by unit, and money only moves when delivery or pickup is confirmed.
+            HalalLivestock connects buyers to verified local suppliers through approved field agents. We start with livestock and roll in frozen poultry, fish, and selected food categories as supplier stock is confirmed.
           </p>
 
           <div className="mt-9 flex flex-wrap items-center gap-3">
@@ -111,12 +120,11 @@ export function HomePage() {
       <section className="page-shell py-20">
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div>
-            <p className="eyebrow">What we list</p>
-            <h2 className="mt-2 text-3xl font-bold text-ink-900">Livestock, clearly separated</h2>
+            <p className="eyebrow">What you can source</p>
+            <h2 className="mt-2 text-3xl font-bold text-ink-900">Organised categories, real availability</h2>
           </div>
-          <p className="max-w-sm text-sm text-ink-500">
-            Live livestock and processed products never sit in the same category, so nobody has to guess what they are
-            buying.
+          <p className="max-w-md text-sm text-ink-500">
+            We only show categories as available when confirmed by suppliers/agents. No fake listings, no guessed prices.
           </p>
         </div>
 
@@ -137,7 +145,10 @@ export function HomePage() {
                 />
               </div>
               <div className="p-5">
-                <h3 className="text-lg font-semibold text-ink-900">{category.name}</h3>
+                <div className="flex items-center justify-between gap-3">
+                  <h3 className="text-lg font-semibold text-ink-900">{category.name}</h3>
+                  <span className={`rounded-full px-2.5 py-1 text-[11px] font-semibold ${category.note === 'Available now' ? 'bg-emerald-50 text-emerald-700' : 'bg-amber-50 text-amber-800'}`}>{category.note}</span>
+                </div>
                 <p className="mt-1.5 text-sm leading-relaxed text-ink-500">{category.body}</p>
               </div>
             </article>
@@ -147,9 +158,9 @@ export function HomePage() {
 
       <section className="border-y border-stone-200 bg-stone-50 py-20">
         <div className="page-shell">
-          <p className="eyebrow">How an order runs</p>
+          <p className="eyebrow">How it works</p>
           <h2 className="mt-2 max-w-2xl text-3xl font-bold text-ink-900">
-            The buyer keeps control until the livestock is handed over
+            Agent-assisted sourcing, with buyer control at checkout
           </h2>
 
           <ol className="mt-12 grid gap-8 sm:grid-cols-3">
@@ -169,8 +180,8 @@ export function HomePage() {
       <section className="page-shell grid items-center gap-12 py-20 lg:grid-cols-2">
         <div className="overflow-hidden rounded-card shadow-lift">
           <img
-            src="/images/market.jpg"
-            alt="Sheep tied to wooden pens at the Monday livestock market in Kaduna"
+            src="https://images.unsplash.com/photo-1488459716781-31db52582fe9?auto=format&fit=crop&w=1200&q=80"
+            alt="Fresh food products arranged at a local market"
             loading="lazy"
             width="1200"
             height="800"
@@ -181,9 +192,9 @@ export function HomePage() {
         <div className="grid gap-10">
           <div>
             <p className="eyebrow">For suppliers</p>
-            <h2 className="mt-2 text-2xl font-bold text-ink-900">Sell through HalalLivestock</h2>
+            <h2 className="mt-2 text-2xl font-bold text-ink-900">Sell through a trusted local channel</h2>
             <ul className="mt-4 space-y-2.5 text-sm leading-relaxed text-ink-700">
-              {FARMER_POINTS.map((point) => (
+              {SUPPLIER_POINTS.map((point) => (
                 <li key={point} className="flex gap-3">
                   <CheckIcon className="mt-0.5 size-4 shrink-0 text-brand-500" />
                   {point}
@@ -194,7 +205,7 @@ export function HomePage() {
 
           <div>
             <p className="eyebrow">For buyers</p>
-            <h2 className="mt-2 text-2xl font-bold text-ink-900">Know what you are serving customers</h2>
+            <h2 className="mt-2 text-2xl font-bold text-ink-900">Know the supplier, price, and availability</h2>
             <ul className="mt-4 space-y-2.5 text-sm leading-relaxed text-ink-700">
               {BUYER_POINTS.map((point) => (
                 <li key={point} className="flex gap-3">
@@ -207,19 +218,54 @@ export function HomePage() {
         </div>
       </section>
 
-      <section className="page-shell pb-20">
+      <section className="border-y border-stone-200 bg-white py-20">
+        <div className="page-shell grid items-center gap-10 lg:grid-cols-2">
+          <div>
+            <p className="eyebrow">For field agents</p>
+            <h2 className="mt-2 text-3xl font-bold text-ink-900">Bring trusted suppliers into the market</h2>
+            <p className="mt-3 text-sm leading-relaxed text-ink-600">
+              Field agents are the bridge between local suppliers and buyers. They onboard suppliers physically, collect signed registration forms, and keep stock updates reliable.
+            </p>
+            <ul className="mt-4 space-y-2.5 text-sm leading-relaxed text-ink-700">
+              {AGENT_POINTS.map((point) => (
+                <li key={point} className="flex gap-3">
+                  <CheckIcon className="mt-0.5 size-4 shrink-0 text-brand-500" />
+                  {point}
+                </li>
+              ))}
+            </ul>
+            <div className="mt-6">
+              <Link to="/register"><Button variant="secondary">Register as agent</Button></Link>
+            </div>
+          </div>
+          <div className="overflow-hidden rounded-card shadow-lift">
+            <img
+              src="https://images.unsplash.com/photo-1521791136064-7986c2920216?auto=format&fit=crop&w=1200&q=80"
+              alt="Business partners shaking hands after an agreement"
+              loading="lazy"
+              width="1200"
+              height="800"
+              className="size-full object-cover"
+            />
+          </div>
+        </div>
+      </section>
+
+      <section className="page-shell pb-20 pt-20">
         <div className="rounded-card bg-brand-900 px-6 py-12 text-center sm:px-12">
           <h2 className="mx-auto max-w-2xl text-balance text-3xl font-bold text-white">
-            We only earn when an order completes
+            Transparent fees. Real suppliers. Confirmed stock.
           </h2>
           <p className="mx-auto mt-4 max-w-xl text-brand-100">
-            Registration, listings and messages cost nothing. The platform keeps one commission on completed orders, and
-            the rate is published in your dashboard.
+            Buyers see product price and HalalLivestock platform fee separately. Delivery is arranged separately. Agent commissions come from platform fees only.
           </p>
           <div className="mt-8 flex flex-wrap justify-center gap-3">
+            <Link to="/marketplace">
+              <Button size="lg" variant="gold">Browse marketplace</Button>
+            </Link>
             <Link to={accountLink}>
-              <Button size="lg" variant="gold">
-                {status === 'authenticated' ? 'Open my dashboard' : 'Start for free'}
+              <Button size="lg" variant="secondary">
+                {status === 'authenticated' ? 'Open my dashboard' : 'Create account'}
               </Button>
             </Link>
           </div>
