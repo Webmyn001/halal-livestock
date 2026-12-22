@@ -79,6 +79,8 @@ export function OrderDetailPage() {
   const isBuyer = user.role === 'buyer' && order.isBuyer;
   const isFarmer = user.role === 'farmer' && order.isFarmer;
   const isAdmin = user.role === 'admin';
+  const isAgent = user.role === 'agent';
+  const isSupplierOrder = Boolean(order.supplierId);
   const canPay = isBuyer && order.status === 'awaiting_payment';
   const canCancel = (isBuyer || isAdmin) && canBuyerCancel(order.status);
   const canDispatch = isFarmer && ['funded', 'preparing'].includes(order.status) && !order.disputeOpen;
@@ -170,11 +172,13 @@ export function OrderDetailPage() {
       {!order.disputeOpen ? (
         <div className="mt-6 rounded-2xl bg-brand-50 px-4 py-3 text-sm text-brand-900 ring-1 ring-brand-200">
           <span className="font-semibold">Next step: </span>
-          {isBuyer ? (
+          {isAgent ? (
+            'Read-only view of an order for a supplier assigned to you. Buyer delivery details and bank information are private.'
+          ) : isBuyer ? (
             order.status === 'awaiting_payment' ? 'Complete your payment to place this order.'
-            : ['funded', 'preparing'].includes(order.status) ? 'Wait for the farmer to set the delivery time.'
-            : ['out_for_delivery', 'awaiting_buyer_confirmation', 'delivery_overdue'].includes(order.status) ? 'When you receive the livestock, confirm receipt. If there is a problem, report it.'
-            : ['confirmed', 'awaiting_farmer_payout'].includes(order.status) ? 'Delivery confirmed. Admin will pay the farmer.'
+            : ['funded', 'preparing'].includes(order.status) ? isSupplierOrder ? 'The assigned agent/supplier is preparing your order. Delivery or pickup is arranged separately.' : 'Wait for the farmer to set the delivery time.'
+            : ['out_for_delivery', 'awaiting_buyer_confirmation', 'delivery_overdue'].includes(order.status) ? isSupplierOrder ? 'When you receive your goods, confirm receipt. If there is a problem, report it.' : 'When you receive the livestock, confirm receipt. If there is a problem, report it.'
+            : ['confirmed', 'awaiting_farmer_payout'].includes(order.status) ? isSupplierOrder ? 'Receipt confirmed. Admin will pay the supplier after verification.' : 'Delivery confirmed. Admin will pay the farmer.'
             : order.status === 'completed' ? 'Deal complete. Thank you.'
             : order.status === 'refunded' ? 'This order was refunded.'
             : order.status === 'cancelled' ? 'This order was cancelled.'
@@ -189,7 +193,7 @@ export function OrderDetailPage() {
             : order.status === 'cancelled' ? 'This order was cancelled.'
             : 'Check the timeline below for updates.'
           ) : (
-            ['confirmed', 'awaiting_farmer_payout'].includes(order.status) ? 'Buyer confirmed delivery. Review and pay the farmer.'
+            ['confirmed', 'awaiting_farmer_payout'].includes(order.status) ? isSupplierOrder ? 'Buyer confirmed receipt. Review and pay the supplier.' : 'Buyer confirmed delivery. Review and pay the farmer.'
             : order.status === 'completed' ? 'Deal complete. Payout released.'
             : order.status === 'disputed' ? 'Resolve the dispute before payout.'
             : 'Monitor this transaction from the timeline below.'
@@ -204,6 +208,12 @@ export function OrderDetailPage() {
             <div className="mt-6"><StatusTimeline order={order} role={timelineRole} /></div>
           </section>
 
+          {isAgent ? (
+            <section className="rounded-card bg-white p-6 ring-1 ring-stone-200/80">
+              <h2 className="font-display text-xl text-ink-900">Buyer delivery details</h2>
+              <p className="mt-2 text-sm text-ink-600">Private to the buyer and staff. As the assigned agent you can follow status and timeline only.</p>
+            </section>
+          ) : (
           <section className="rounded-card bg-white p-6 ring-1 ring-stone-200/80">
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div>
@@ -260,11 +270,14 @@ export function OrderDetailPage() {
             </div>
 
             <p className="mt-4 rounded-xl bg-amber-50 px-3 py-2 text-xs leading-relaxed text-amber-900 ring-1 ring-amber-200">
-              Delivery fee, if any, is agreed directly between buyer and farmer and is not collected through HalalLivestock.
+              {isSupplierOrder
+                ? 'Delivery is arranged separately with the assigned agent/supplier. Any delivery pass-through collected at checkout is itemised above and excluded from supplier settlement and agent commission.'
+                : 'Delivery fee, if any, is agreed directly between buyer and farmer and is not collected through HalalLivestock.'}
             </p>
           </section>
+          )}
 
-          {(isBuyer || isFarmer) ? (
+          {(isBuyer || (isFarmer && !isSupplierOrder)) ? (
             <section className="rounded-card bg-white p-6 ring-1 ring-stone-200/80">
               <h2 className="font-display text-xl text-ink-900">Messages</h2>
               <p className="mt-1 text-sm text-ink-500">Agree on livestock condition and delivery arrangements here. Keep payment on HalalLivestock.</p>
@@ -272,7 +285,7 @@ export function OrderDetailPage() {
             </section>
           ) : null}
 
-          {isAdmin && (order.buyer || order.farmer) ? (
+          {isAdmin && !isSupplierOrder && (order.buyer || order.farmer) ? (
             <section className="rounded-card bg-white p-6 ring-1 ring-stone-200/80">
               <h2 className="font-display text-xl text-ink-900">Conversation (admin view)</h2>
               <p className="mt-1 text-sm text-ink-500">Read-only visibility for support and dispute resolution.</p>
@@ -280,7 +293,7 @@ export function OrderDetailPage() {
             </section>
           ) : null}
 
-          {(isBuyer || isFarmer) ? (
+          {(isBuyer || (isFarmer && !isSupplierOrder)) ? (
             <section id="report-problem" className="rounded-card bg-white p-6 ring-1 ring-stone-200/80">
               <h2 className="font-display text-xl text-ink-900">Problem with this order?</h2>
               <p className="mt-1 text-sm text-ink-500">Report issues with evidence. Disputes suspend payout until admin review.</p>
@@ -307,7 +320,7 @@ export function OrderDetailPage() {
                       <p className="text-sm font-medium text-ink-900">{event.label}</p>
                       <p className="text-xs text-ink-400">{formatDateTime(event.at)}</p>
                     </div>
-                    <p className="mt-1 text-xs text-ink-500">{event.actorRole}{event.note ? ` · ${event.note}` : ''}</p>
+                    <p className="mt-1 text-xs text-ink-500">{event.actorRole}{event.note ? ` - ${event.note}` : ''}</p>
                   </li>
                 ))}
               </ul>
@@ -319,6 +332,13 @@ export function OrderDetailPage() {
           <div className="rounded-card bg-white p-6 ring-1 ring-stone-200/80">
             <h2 className="font-display text-lg text-ink-900">Payment</h2>
             <dl className="mt-4 space-y-3 text-sm">
+              {isSupplierOrder ? (
+                <>
+                  <Field label="Product amount" value={formatNaira(order.productAmountKobo ?? 0)} />
+                  <Field label="HalalLivestock platform fee" value={formatNaira(order.platformFeeKobo ?? 0)} />
+                  <Field label="Delivery pass-through" value={formatNaira(order.deliveryFeeKobo ?? 0)} />
+                </>
+              ) : null}
               <Field label="Total" value={formatNaira(order.totalKobo)} />
               <Field label="Payment" value={order.paymentState === 'held' ? 'Held by HalalLivestock' : order.paymentState === 'refunded' ? 'Refunded' : 'Not paid yet'} />
               <Field label="Payout" value={payoutStatusLabel(order.payoutStatus)} />
@@ -425,9 +445,14 @@ export function OrderDetailPage() {
               {order.buyer ? <Field label="Buyer" value={order.buyer.fullName} /> : null}
               <Field label="Quantity" value={`${order.quantity} ${UNIT_LABELS[order.snapshot.unit]}`} />
               <Field label="From" value={`${order.snapshot.town}, ${order.snapshot.state}`} />
-              <Field label="Delivery fee" value="Agreed outside HalalLivestock" />
+              <Field label="Collection" value={order.collectionMode === 'pickup' ? 'Pickup' : 'Delivery'} />
+              <Field label="Delivery fee" value={isSupplierOrder ? formatNaira(order.deliveryFeeKobo ?? 0) : 'Agreed outside HalalLivestock'} />
             </dl>
-            <Link to={listingPath({ id: order.listingId, title: order.snapshot.title, species: order.snapshot.species, town: order.snapshot.town, state: order.snapshot.state })} className="mt-4 inline-block text-sm font-medium text-brand-700">View original listing</Link>
+            {order.listingId ? (
+              <Link to={listingPath({ id: order.listingId, title: order.snapshot.title, species: order.snapshot.species, town: order.snapshot.town, state: order.snapshot.state })} className="mt-4 inline-block text-sm font-medium text-brand-700">View original listing</Link>
+            ) : order.supplierId ? (
+              <Link to={`/suppliers/${order.supplierId}`} className="mt-4 inline-block text-sm font-medium text-brand-700">View supplier profile</Link>
+            ) : null}
           </div>
 
 

@@ -9,7 +9,8 @@ export const registerSchema = z
     password: passwordField,
     confirmPassword: passwordField,
     // Self-registration is limited to marketplace roles; admin accounts are provisioned internally.
-    role: z.enum(['buyer', 'farmer']),
+    // Agents can register but require admin approval before accessing agent tools.
+    role: z.enum(['buyer', 'farmer', 'agent']),
   })
   // The form checks this too, but an API caller must not be able to skip the second field.
   .refine((value) => value.password === value.confirmPassword, {

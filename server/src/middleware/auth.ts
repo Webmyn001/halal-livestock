@@ -2,6 +2,7 @@ import type { RequestHandler } from 'express';
 import jwt from 'jsonwebtoken';
 import { env } from '../config/env';
 import { ApiError } from '../utils/ApiError';
+import { AgentProfile } from '../models/AgentProfile';
 import { User, type UserRole } from '../models/User';
 
 interface TokenPayload {
@@ -141,5 +142,22 @@ export const requireEmailVerified: RequestHandler = async (req, _res, next) => {
     return;
   }
 
+  next();
+};
+
+export const requireApprovedAgent: RequestHandler = async (req, _res, next) => {
+  if (!req.user) {
+    next(ApiError.unauthorized());
+    return;
+  }
+  if (req.user.role !== 'agent') {
+    next(ApiError.forbidden('Only field agents can do this'));
+    return;
+  }
+  const profile = await AgentProfile.findOne({ userId: req.user.userId }).select('approvalStatus');
+  if (!profile || profile.approvalStatus !== 'approved') {
+    next(ApiError.forbidden('Your agent account is pending admin approval.'));
+    return;
+  }
   next();
 };

@@ -8,6 +8,10 @@ export interface IPlatformSettings {
   _id: string;
   /** Share of the order value the platform keeps, in basis points. 500 is five percent. */
   commissionBps: number;
+  /** Share of platform commission paid to the original recruiting agent on the first completed sale (bps of platform commission). */
+  recruitingAgentCommissionShareBps: number;
+  /** Share of platform commission paid to the currently assigned agent on subsequent completed sales (bps of platform commission). */
+  assignedAgentCommissionShareBps: number;
   /** Days a buyer has to raise a problem after handover before the payout is released. */
   disputeWindowDays: number;
   /** Where a buyer or farmer is told to send a written complaint. */
@@ -25,6 +29,8 @@ const platformSettingsSchema = new Schema<IPlatformSettings>(
   {
     _id: { type: String, default: SETTINGS_ID },
     commissionBps: { type: Number, required: true, min: 0, max: 5_000, default: 500 },
+    recruitingAgentCommissionShareBps: { type: Number, required: true, min: 0, max: 10_000, default: 5000 },
+    assignedAgentCommissionShareBps: { type: Number, required: true, min: 0, max: 10_000, default: 3000 },
     disputeWindowDays: { type: Number, required: true, min: 0, max: 30, default: 7 },
     supportEmail: { type: String, required: true, lowercase: true, trim: true, default: 'support@halallivestocks.com' },
     supportPhone: { type: String, required: true, trim: true, default: '+2348000000000' },
@@ -43,9 +49,15 @@ export function splitCommission(totalKobo: number, commissionBps: number) {
   return { commissionKobo, netKobo: totalKobo - commissionKobo };
 }
 
+export function splitAgentCommission(platformFeeKobo: number, shareBps: number) {
+  return Math.floor((platformFeeKobo * shareBps) / 10_000);
+}
+
 export function toPublicSettings(settings: IPlatformSettings) {
   return {
     commissionBps: settings.commissionBps,
+    recruitingAgentCommissionShareBps: settings.recruitingAgentCommissionShareBps,
+    assignedAgentCommissionShareBps: settings.assignedAgentCommissionShareBps,
     disputeWindowDays: settings.disputeWindowDays,
     supportEmail: settings.supportEmail,
     supportPhone: settings.supportPhone,

@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import { adminRouter } from './adminRoutes';
+import { agentRouter } from './agentRoutes';
 import { analyticsRouter } from './analyticsRoutes';
 import { authRouter } from './authRoutes';
 import { chatRouter } from './chatRoutes';
@@ -11,6 +12,7 @@ import { orderRouter } from './orderRoutes';
 import { paymentRouter } from './paymentRoutes';
 import { notificationRouter } from './notificationRoutes';
 import { supportRouter } from './supportRoutes';
+import { supplierRouter } from './supplierRoutes';
 import { userRouter } from './userRoutes';
 import { publicSettings } from '../controllers/adminController';
 
@@ -30,4 +32,6 @@ apiRouter.use('/conversations', chatRouter);
 apiRouter.use('/kyc', kycRouter);
 apiRouter.use('/support', supportRouter);
 apiRouter.use('/notifications', notificationRouter);
+apiRouter.use('/agent', agentRouter);
+apiRouter.use('/', supplierRouter); // exposes /public/suppliers and /public/products
 apiRouter.use('/admin', adminRouter);

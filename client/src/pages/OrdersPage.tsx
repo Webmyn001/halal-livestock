@@ -26,7 +26,7 @@ const FILTERS: (OrderStatus | 'all')[] = [
 
 export function OrdersPage() {
   const { user } = useAuth();
-  const perspective = user?.role === 'farmer' ? 'farmer' : 'buyer';
+  const perspective = user?.role === 'agent' ? 'agent' : user?.role === 'farmer' ? 'farmer' : 'buyer';
 
   const [status, setStatus] = useState<OrderStatus | 'all'>('all');
   const [page, setPage] = useState(1);
@@ -39,7 +39,7 @@ export function OrdersPage() {
     setOrders(null);
     setError(null);
     orderService
-      .list({ scope: perspective, status: status === 'all' ? undefined : status, page })
+      .list({ scope: perspective === 'agent' ? undefined : perspective, status: status === 'all' ? undefined : status, page })
       .then((data) => {
         setOrders(data.orders);
         setPages(data.pages);
@@ -58,14 +58,16 @@ export function OrdersPage() {
     <div className="page-shell py-10 sm:py-12">
       <header className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <p className="eyebrow">{perspective === 'buyer' ? 'Buyer account' : 'Farmer account'}</p>
+          <p className="eyebrow">{perspective === 'agent' ? 'Assigned suppliers' : perspective === 'buyer' ? 'Buyer account' : 'Farmer account'}</p>
           <h1 className="mt-2 text-2xl font-bold text-ink-900 sm:text-3xl">
-            {perspective === 'buyer' ? 'My orders' : 'Orders for my farm'}
+            {perspective === 'agent' ? 'Supplier orders' : perspective === 'buyer' ? 'My orders' : 'Orders for my farm'}
           </h1>
           <p className="mt-2 max-w-xl text-sm leading-relaxed text-ink-500">
-            {perspective === 'buyer'
-              ? 'Every order you placed, the money on it, and what happens next.'
-              : 'Accept orders, prepare your livestock, and track when the payout is on its way to your account.'}
+            {perspective === 'agent'
+              ? 'Read-only view of orders for suppliers currently assigned to you. Buyer delivery details are private.'
+              : perspective === 'buyer'
+                ? 'Every order you placed, the money on it, and what happens next.'
+                : 'Accept orders, prepare your livestock, and track when the payout is on its way to your account.'}
           </p>
         </div>
         <Button variant="secondary" onClick={load}>

@@ -8,7 +8,7 @@ import { ORDER_STATUS_LABELS, orderStatusStyle } from '../../utils/orderMeta';
 interface OrderListProps {
   orders: Order[];
   /** Whose name is worth showing next to each order. */
-  perspective: 'buyer' | 'farmer';
+  perspective: 'buyer' | 'farmer' | 'agent';
   emptyTitle: string;
   emptyBody: string;
 }
@@ -31,7 +31,7 @@ export function OrderList({ orders, perspective, emptyTitle, emptyBody }: OrderL
   return (
     <ul className="space-y-3.5">
       {orders.map((order) => {
-        const other = perspective === 'buyer' ? order.farmer : order.buyer;
+        const other = perspective === 'agent' ? null : perspective === 'buyer' ? order.farmer : order.buyer;
         const unit = order.quantity === 1 ? UNIT_LABELS[order.snapshot.unit] : `${UNIT_LABELS[order.snapshot.unit]}s`;
 
         return (
@@ -61,7 +61,7 @@ export function OrderList({ orders, perspective, emptyTitle, emptyBody }: OrderL
                   ) : null}
                 </span>
                 <span className="mt-1 block truncate text-xs text-ink-500">
-                  {order.orderCode} · {SPECIES_LABELS[order.snapshot.species]} · {other?.fullName ?? 'Account no longer active'}
+                  {order.orderCode} · {SPECIES_LABELS[order.snapshot.species]} · {perspective === 'agent' ? 'Assigned supplier order' : (other?.fullName ?? 'Account no longer active')}
                 </span>
                 <span className="mt-0.5 block text-xs text-ink-500">Placed {formatDate(order.createdAt)}</span>
               </span>

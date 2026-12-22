@@ -14,12 +14,21 @@ export interface ISettlementBank {
 
 export interface ISettlement {
   orderId: PopulatedDoc<OrderDoc>;
-  farmerId: PopulatedDoc<UserDoc>;
-  /** What the buyer paid. */
+  farmerId?: PopulatedDoc<UserDoc>;
+  supplierId?: string;
+  agentId?: string;
+  originalRecruitingAgentId?: string;
+  /** What the buyer paid (may include platform fee + delivery pass-through for new-model orders). */
   grossKobo: number;
+  /** Product amount used for supplier/farmer payout base (excludes delivery pass-through). */
+  productAmountKobo?: number;
+  /** Platform fee charged to buyer (new model). */
+  platformFeeKobo?: number;
+  /** Delivery pass-through (excluded from commission and supplier settlement). */
+  deliveryFeeKobo?: number;
   /** The platform share, taken from the settings in force on the day of handover. */
   commissionKobo: number;
-  /** What the farmer is owed. grossKobo minus commissionKobo, always. */
+  /** What the farmer/supplier is owed. */
   netKobo: number;
   status: SettlementStatus;
   /** Copied at release so a later edit to the farmer does not rewrite a paid payout. */
@@ -47,8 +56,14 @@ const bankSchema = new Schema<ISettlementBank>(
 const settlementSchema = new Schema<ISettlement>(
   {
     orderId: { type: Schema.Types.ObjectId, ref: 'Order', required: true, unique: true },
-    farmerId: { type: Schema.Types.ObjectId, ref: 'User', required: true, index: true },
+    farmerId: { type: Schema.Types.ObjectId, ref: 'User', required: false, index: true },
+    supplierId: { type: String, index: true },
+    agentId: { type: String, index: true },
+    originalRecruitingAgentId: { type: String, index: true },
     grossKobo: { type: Number, required: true, min: 0 },
+    productAmountKobo: { type: Number, min: 0 },
+    platformFeeKobo: { type: Number, min: 0 },
+    deliveryFeeKobo: { type: Number, min: 0 },
     commissionKobo: { type: Number, required: true, min: 0 },
     netKobo: { type: Number, required: true, min: 0 },
     status: { type: String, enum: SETTLEMENT_STATUSES, default: 'pending', index: true },
@@ -83,9 +98,15 @@ export function toPublicSettlement(settlement: SettlementDoc) {
     id: settlement.id,
     orderId: refId(settlement.orderId),
     orderCode: order?.orderCode,
-    farmerId: refId(settlement.farmerId),
+    farmerId: settlement.farmerId ? refId(settlement.farmerId) : undefined,
+    supplierId: settlement.supplierId,
+    agentId: settlement.agentId,
+    originalRecruitingAgentId: settlement.originalRecruitingAgentId,
     farmerName: farmer?.fullName,
     grossKobo: settlement.grossKobo,
+    productAmountKobo: settlement.productAmountKobo ?? settlement.grossKobo,
+    platformFeeKobo: settlement.platformFeeKobo ?? 0,
+    deliveryFeeKobo: settlement.deliveryFeeKobo ?? 0,
     commissionKobo: settlement.commissionKobo,
     netKobo: settlement.netKobo,
     status: settlement.status,

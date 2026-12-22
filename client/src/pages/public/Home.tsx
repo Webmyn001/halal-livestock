@@ -42,9 +42,9 @@ const STEPS = [
 ];
 
 const FARMER_POINTS = [
-  'Your price stays yours. Set it per head, per crate or per kilogram.',
-  'Get paid after delivery instead of chasing balances for weeks.',
-  'Keep the buyer conversation inside the app, with a record of what was agreed.',
+  'Suppliers register through approved HalalLivestock field agents (no self-serve supplier account needed).',
+  'Set clear prices by unit (kg, piece, crate, head) and keep stock freshness visible.',
+  'Get paid after confirmed delivery/pickup, with platform fees shown separately.',
 ];
 
 const BUYER_POINTS = [
@@ -73,11 +73,10 @@ export function HomePage() {
         <div className="page-shell relative py-24 sm:py-32">
           <p className="eyebrow text-gold-300">Ibadan, Oyo State, Nigeria</p>
           <h1 className="mt-4 max-w-3xl text-balance text-4xl font-bold leading-[1.08] text-white sm:text-5xl lg:text-6xl">
-            Buy livestock direct from farmers you can actually verify
+            Buy from verified local suppliers you can actually trust
           </h1>
           <p className="mt-5 max-w-2xl text-lg leading-relaxed text-brand-100">
-            Sheep, goats, poultry and rabbit, sold live or halal processed. You deal with the farm that raised the
-            stock, and the money only moves when the delivery is confirmed.
+            Livestock now, with frozen poultry and fish rolling out in phases. Suppliers are onboarded by approved field agents, prices are shown clearly by unit, and money only moves when delivery or pickup is confirmed.
           </p>
 
           <div className="mt-9 flex flex-wrap items-center gap-3">
@@ -181,8 +180,8 @@ export function HomePage() {
 
         <div className="grid gap-10">
           <div>
-            <p className="eyebrow">For farmers</p>
-            <h2 className="mt-2 text-2xl font-bold text-ink-900">Sell at the price you set</h2>
+            <p className="eyebrow">For suppliers</p>
+            <h2 className="mt-2 text-2xl font-bold text-ink-900">Sell through HalalLivestock</h2>
             <ul className="mt-4 space-y-2.5 text-sm leading-relaxed text-ink-700">
               {FARMER_POINTS.map((point) => (
                 <li key={point} className="flex gap-3">

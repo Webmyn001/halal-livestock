@@ -18,6 +18,7 @@ import { PostLivestockPage } from './pages/farmer/PostLivestock';
 import { VerifyFarmPage } from './pages/farmer/VerifyFarmPage';
 import { DeliveriesPage } from './pages/driver/DeliveriesPage';
 import { AdminConsolePage } from './pages/admin/AdminConsolePage';
+import { AgentDashboardPage } from './pages/agent/AgentDashboard';
 import { ContactPage } from './pages/public/Contact';
 import { ForgotPasswordPage } from './pages/public/ForgotPassword';
 import { HomePage } from './pages/public/Home';
@@ -25,6 +26,7 @@ import { HowItWorksPage } from './pages/public/HowItWorks';
 import { ListingDetailPage } from './pages/public/ListingDetail';
 import { LoginPage } from './pages/public/Login';
 import { MarketplacePage } from './pages/public/Marketplace';
+import { SupplierProfilePage } from './pages/public/SupplierProfile';
 import { RegisterPage } from './pages/public/Register';
 import { ResetPasswordPage } from './pages/public/ResetPassword';
 import { VerifyEmailPage } from './pages/public/VerifyEmail';
@@ -52,6 +54,7 @@ export default function App() {
         <Routes>
           <Route path="/" element={<HomePage />} />
           <Route path="/marketplace" element={<MarketplacePage />} />
+          <Route path="/suppliers/:id" element={<SupplierProfilePage />} />
           <Route path="/marketplace/:id" element={<ListingDetailPage />} />
           <Route path="/how-it-works" element={<HowItWorksPage />} />
           <Route path="/contact" element={<ContactPage />} />
@@ -93,7 +96,7 @@ export default function App() {
           <Route
             path="/notifications"
             element={
-              <ProtectedRoute roles={['buyer', 'farmer', 'admin']}>
+              <ProtectedRoute roles={['buyer', 'farmer', 'admin', 'agent']}>
                 <NotificationsPage />
               </ProtectedRoute>
             }
@@ -101,7 +104,7 @@ export default function App() {
           <Route
             path="/orders"
             element={
-              <ProtectedRoute roles={['buyer', 'farmer']}>
+              <ProtectedRoute roles={['buyer', 'farmer', 'agent']}>
                 <OrdersPage />
               </ProtectedRoute>
             }
@@ -109,7 +112,7 @@ export default function App() {
           <Route
             path="/orders/:id"
             element={
-              <ProtectedRoute roles={['buyer', 'farmer', 'driver', 'admin']}>
+              <ProtectedRoute roles={['buyer', 'farmer', 'driver', 'admin', 'agent']}>
                 <OrderDetailPage />
               </ProtectedRoute>
             }
@@ -151,6 +154,14 @@ export default function App() {
             element={
               <ProtectedRoute roles={['driver']}>
                 <DeliveriesPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/agent/dashboard"
+            element={
+              <ProtectedRoute roles={['agent']}>
+                <AgentDashboardPage />
               </ProtectedRoute>
             }
           />

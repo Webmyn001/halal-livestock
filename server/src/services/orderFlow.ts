@@ -8,7 +8,10 @@ import { createAppNotification } from './appNotificationService';
 import { Order, type OrderDoc } from '../models/Order';
 import { Settlement, type SettlementDoc } from '../models/Settlement';
 import { User } from '../models/User';
-import { loadSettings, splitCommission } from '../models/PlatformSettings';
+import { loadSettings, splitAgentCommission, splitCommission } from '../models/PlatformSettings';
+import { CommissionLedger } from '../models/CommissionLedger';
+import { Supplier } from '../models/Supplier';
+import { SupplierBankAccount } from '../models/SupplierBankAccount';
 import { sendEmail } from './notificationService';
 import { refundPayment } from './paymentService';
 
@@ -181,8 +184,10 @@ export async function markFunded(order: OrderDoc, reference: string, amountKobo:
 
   const link = orderLink(order);
   await notifyUser(refId(order.buyerId), 'Payment successful', `Your payment for ${order.orderCode} was successful. Order is now being processed.`, link, 'success');
-  await notifyUser(refId(order.farmerId), 'Payment received! Start preparing livestock', `New paid order ${order.orderCode} received. Payment has been confirmed - start preparing livestock for delivery.`, link, 'success');
-  await notifyRole('admin', 'New successful transaction', `Order ${order.orderCode} has been paid successfully and is awaiting farmer preparation.`, link, 'info');
+  if (order.farmerId) {
+    await notifyUser(refId(order.farmerId), 'Payment received! Start preparing livestock', `New paid order ${order.orderCode} received. Payment has been confirmed - start preparing livestock for delivery.`, link, 'success');
+  }
+  await notifyRole('admin', 'New successful transaction', `Order ${order.orderCode} has been paid successfully and is awaiting fulfillment.`, link, 'info');
   await notifyFarmer(order);
   return order;
 }
@@ -331,12 +336,15 @@ async function completeBuyerConfirmation(order: OrderDoc, actorRole: ActorRole, 
   }
 
   await buildSettlement(order);
+  await createCommissionLedgerIfEligible(order);
   syncPayoutStatus(order);
   await order.save();
 
   const link = orderLink(order);
   await notifyUser(refId(order.buyerId), 'Delivery confirmed', `Your delivery for ${order.orderCode} has been confirmed. Thank you for choosing HalalLivestock.`, link, 'success');
-  await notifyUser(refId(order.farmerId), 'Buyer confirmed delivery', `Buyer confirmed delivery for ${order.orderCode}. Awaiting admin payout processing.`, link, 'success');
+  if (order.farmerId) {
+    await notifyUser(refId(order.farmerId), 'Buyer confirmed delivery', `Buyer confirmed delivery for ${order.orderCode}. Awaiting admin payout processing.`, link, 'success');
+  }
   await notifyRole('admin', 'Ready for payout review', `Buyer confirmed delivery for ${order.orderCode}. Payout is ready for review.`, link, 'info');
   return order;
 }
@@ -364,9 +372,12 @@ export async function cancelOrder(order: OrderDoc, reason: string): Promise<Orde
     order.payoutStatus = 'not_eligible';
     pushTimeline(order, { actorRole: 'system', type: 'refunded', label: 'Order refunded', note: reason });
     await order.save();
+    await reverseCommissionForOrder(order.id, `Order refunded/cancelled: ${reason}`);
     await releaseStock(order.listingId as Types.ObjectId, order.quantity);
     await notifyUser(refId(order.buyerId), 'Order refunded', `Order ${order.orderCode} was refunded.`, orderLink(order), 'warning');
-    await notifyUser(refId(order.farmerId), 'Order cancelled/refunded', `Order ${order.orderCode} was cancelled and refunded.`, orderLink(order), 'warning');
+    if (order.farmerId) {
+      await notifyUser(refId(order.farmerId), 'Order cancelled/refunded', `Order ${order.orderCode} was cancelled and refunded.`, orderLink(order), 'warning');
+    }
     return order;
   }
 
@@ -383,7 +394,56 @@ export async function refundOrder(order: OrderDoc, reason: string): Promise<Orde
   order.payoutStatus = 'not_eligible';
   pushTimeline(order, { actorRole: 'admin', type: 'refunded', label: 'Refund issued', note: reason });
   await order.save();
+  await reverseCommissionForOrder(order.id, `Order refunded: ${reason}`);
   return order;
+}
+
+async function reverseCommissionForOrder(orderId: string, note: string): Promise<void> {
+  await CommissionLedger.updateMany({ orderId, status: { $in: ['pending', 'payable'] } }, { $set: { status: 'reversed', note } });
+}
+
+async function createCommissionLedgerIfEligible(order: OrderDoc): Promise<void> {
+  const supplierId = order.supplierId ? String(order.supplierId) : '';
+  if (!supplierId) return;
+  const existing = await CommissionLedger.findOne({ orderId: order.id });
+  if (existing) return;
+
+  const platformFeeKobo = Math.max(0, order.platformFeeKobo ?? 0);
+  if (platformFeeKobo <= 0) return; // only commission on explicit platform fee (new model)
+
+  const supplier = await Supplier.findById(supplierId).select('originalRecruitingAgentId currentAssignedAgentId').lean();
+  const originalRecruitingAgentId = String(order.originalRecruitingAgentId ?? supplier?.originalRecruitingAgentId ?? '') || undefined;
+  const currentAssignedAgentId = String(order.agentId ?? supplier?.currentAssignedAgentId ?? '') || undefined;
+  if (!originalRecruitingAgentId && !currentAssignedAgentId) return;
+
+  const settings = await loadSettings();
+  const priorCompleted = await CommissionLedger.countDocuments({ supplierId, status: { $in: ['payable', 'paid'] }, orderId: { $ne: order.id } });
+  const isFirstCompletedSale = priorCompleted === 0;
+
+  let recruitingShareKobo = 0;
+  let assignedShareKobo = 0;
+  if (isFirstCompletedSale && originalRecruitingAgentId) {
+    recruitingShareKobo = splitAgentCommission(platformFeeKobo, settings.recruitingAgentCommissionShareBps ?? 5000);
+  } else if (currentAssignedAgentId) {
+    assignedShareKobo = splitAgentCommission(platformFeeKobo, settings.assignedAgentCommissionShareBps ?? 3000);
+  }
+
+  // Never double-pay: if same agent would receive both, keep one share only.
+  if (isFirstCompletedSale && originalRecruitingAgentId && currentAssignedAgentId && originalRecruitingAgentId === currentAssignedAgentId) {
+    assignedShareKobo = 0;
+  }
+
+  await CommissionLedger.create({
+    orderId: order.id,
+    supplierId,
+    originalRecruitingAgentId,
+    currentAssignedAgentId,
+    platformFeeKobo,
+    recruitingShareKobo,
+    assignedShareKobo,
+    status: 'payable',
+    note: isFirstCompletedSale ? 'First completed sale recruiting commission' : 'Subsequent completed sale assigned-agent commission',
+  });
 }
 
 async function buildSettlement(order: OrderDoc): Promise<void> {
@@ -394,6 +454,38 @@ async function buildSettlement(order: OrderDoc): Promise<void> {
     return;
   }
 
+  // Supplier-model orders (no legacy farmer account) use the verified supplier bank record.
+  if (!order.farmerId && order.supplierId) {
+    const supplier = await Supplier.findById(order.supplierId).select('businessName verificationStatus isActive currentAssignedAgentId originalRecruitingAgentId').lean();
+    const bank = await SupplierBankAccount.findOne({ supplierId: order.supplierId, isActive: true, verificationStatus: 'verified' }).sort({ createdAt: -1 }).lean();
+    const productAmountKobo = Math.max(0, order.productAmountKobo ?? order.totalKobo - (order.platformFeeKobo ?? 0) - (order.deliveryFeeKobo ?? 0));
+    const commissionKobo = order.platformFeeKobo ?? 0;
+    const netKobo = Math.max(0, productAmountKobo);
+    const canPay = Boolean(supplier && supplier.verificationStatus === 'approved' && supplier.isActive && bank);
+    const settlement = await Settlement.create({
+      orderId: order._id,
+      supplierId: String(order.supplierId),
+      agentId: order.agentId ? String(order.agentId) : supplier?.currentAssignedAgentId ? String(supplier.currentAssignedAgentId) : undefined,
+      originalRecruitingAgentId: order.originalRecruitingAgentId ? String(order.originalRecruitingAgentId) : supplier?.originalRecruitingAgentId ? String(supplier.originalRecruitingAgentId) : undefined,
+      grossKobo: order.totalKobo,
+      productAmountKobo,
+      platformFeeKobo: order.platformFeeKobo ?? 0,
+      deliveryFeeKobo: order.deliveryFeeKobo ?? 0,
+      commissionKobo,
+      netKobo,
+      status: canPay ? 'pending' : 'held',
+      note: canPay ? undefined : 'Waiting on a verified supplier settlement account',
+    });
+    order.settlementId = settlement._id;
+    order.payoutStatus = canPay ? 'awaiting_payout' : 'held';
+    pushTimeline(order, {
+      actorRole: 'system',
+      type: 'payout_eligible',
+      label: canPay ? 'Supplier payout awaiting admin processing' : 'Supplier payout held pending bank verification',
+    });
+    return;
+  }
+
   const [settings, farmer] = await Promise.all([
     loadSettings(),
     User.findById(order.farmerId).select('farmerProfile fullName email phoneNumber').lean(),
@@ -401,14 +493,24 @@ async function buildSettlement(order: OrderDoc): Promise<void> {
 
   if (!farmer) throw new Error('The farmer on this order no longer exists');
 
-  const { commissionKobo, netKobo } = splitCommission(order.totalKobo, settings.commissionBps);
+  // Legacy livestock orders: commission deducted from gross (product total). Delivery pass-through is excluded.
+  const grossKobo = order.totalKobo;
+  const productAmountKobo = order.productAmountKobo ?? Math.max(0, grossKobo - (order.deliveryFeeKobo ?? 0) - (order.platformFeeKobo ?? 0));
+  const commissionBaseKobo = Math.max(0, productAmountKobo);
+  const { commissionKobo, netKobo } = splitCommission(commissionBaseKobo, settings.commissionBps);
   const bank = farmer.farmerProfile;
   const canPay = bank?.status === 'approved' && bank.accountNumber && bank.bankName && bank.accountName;
 
   const settlement = await Settlement.create({
     orderId: order._id,
     farmerId: order.farmerId,
-    grossKobo: order.totalKobo,
+    supplierId: order.supplierId ? String(order.supplierId) : undefined,
+    agentId: order.agentId ? String(order.agentId) : undefined,
+    originalRecruitingAgentId: order.originalRecruitingAgentId ? String(order.originalRecruitingAgentId) : undefined,
+    grossKobo,
+    productAmountKobo,
+    platformFeeKobo: order.platformFeeKobo ?? 0,
+    deliveryFeeKobo: order.deliveryFeeKobo ?? 0,
     commissionKobo,
     netKobo,
     status: canPay ? 'pending' : 'held',
@@ -437,6 +539,26 @@ export async function releaseSettlement(
   if (settlement.status === 'released') throw ApiError.conflict('This payout has already been released');
   if (order.disputeOpen) throw ApiError.conflict('A dispute is open on this order. Settle it first.');
 
+  if (settlement.supplierId) {
+    const bank = await SupplierBankAccount.findOne({ supplierId: settlement.supplierId, isActive: true, verificationStatus: 'verified' }).sort({ createdAt: -1 }).lean();
+    if (!bank) throw ApiError.conflict('This supplier has no verified active bank account, so the payout cannot be released');
+    settlement.status = 'released';
+    settlement.bank = { bankName: bank.bankName, accountName: bank.accountName, accountNumber: bank.accountNumber };
+    settlement.reference = reference;
+    settlement.releasedAt = new Date();
+    settlement.releasedById = actorId;
+    settlement.payoutEvidence = options?.payoutEvidence?.trim() || undefined;
+    settlement.note = options?.note?.trim() || undefined;
+    await settlement.save();
+
+    order.status = 'completed';
+    order.payoutStatus = 'paid';
+    pushTimeline(order, { actorRole: 'admin', actorId, type: 'payout_released', label: 'Supplier payout released', note: `Reference ${reference}` });
+    await order.save();
+    await notifyUser(refId(order.buyerId), 'Order completed', `Order ${order.orderCode} is complete. Thank you for choosing HalalLivestock.`, orderLink(order), 'success');
+    return { order, settlement };
+  }
+
   const farmer = await User.findById(settlement.farmerId).select('farmerProfile').lean();
   const bank = farmer?.farmerProfile;
   if (!bank || bank.status !== 'approved' || !bank.accountNumber || !bank.bankName || !bank.accountName) {
@@ -457,12 +579,14 @@ export async function releaseSettlement(
   pushTimeline(order, { actorRole: 'admin', actorId, type: 'payout_released', label: 'Farmer payout released', note: `Reference ${reference}` });
   await order.save();
 
-  const listing = await Listing.findById(order.listingId).select('quantity status').lean();
+  const listing = order.listingId ? await Listing.findById(order.listingId).select('quantity status').lean() : null;
   if (listing && (listing.quantity <= 0 || listing.status === 'under_process') && listing.status !== 'removed') {
-    await Listing.updateOne({ _id: listing._id }, { $set: { status: 'sold', soldAt: new Date() } });
+    await Listing.updateOne({ _id: (listing as any)._id }, { $set: { status: 'sold', soldAt: new Date() } });
   }
 
-  await notifyUser(refId(order.farmerId), 'Payout successful', `Payout successful for ${order.orderCode}. Funds have been transferred. Reference: ${reference}.`, orderLink(order), 'success');
+  if (order.farmerId) {
+    await notifyUser(refId(order.farmerId), 'Payout successful', `Payout successful for ${order.orderCode}. Funds have been transferred. Reference: ${reference}.`, orderLink(order), 'success');
+  }
   await notifyUser(refId(order.buyerId), 'Order completed', `Order ${order.orderCode} is complete. Thank you for choosing HalalLivestock.`, orderLink(order), 'success');
   return { order, settlement };
 }

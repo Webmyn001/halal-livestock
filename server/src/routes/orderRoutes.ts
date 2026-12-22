@@ -7,6 +7,7 @@ import {
   cancelOrderByBuyer,
   confirmReceiptByBuyer,
   createOrder,
+  createSupplierProductOrder,
   dispatchOrderByFarmer,
   getOrder,
   getOrderThread,
@@ -15,7 +16,7 @@ import {
   remindAdminPayout,
   startPayment,
 } from '../controllers/orderController';
-import { cancelOrderSchema, createOrderSchema, farmerDispatchSchema } from '../validation/orderSchemas';
+import { cancelOrderSchema, createOrderSchema, createSupplierOrderSchema, farmerDispatchSchema } from '../validation/orderSchemas';
 
 const orderLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
@@ -33,6 +34,7 @@ orderRouter.get('/', listOrders);
 orderRouter.get('/:id', getOrder);
 orderRouter.get('/:id/thread', getOrderThread);
 orderRouter.post('/', requireSessionRole('buyer'), orderLimiter, validateBody(createOrderSchema), createOrder);
+orderRouter.post('/supplier-products', requireSessionRole('buyer'), orderLimiter, validateBody(createSupplierOrderSchema), createSupplierProductOrder);
 orderRouter.post('/:id/pay', requireSessionRole('buyer'), startPayment);
 orderRouter.post('/:id/payment-check', requireSessionRole('buyer'), refreshPayment);
 orderRouter.post('/:id/accept', requireSessionRole('farmer'), acceptOrderByFarmer);

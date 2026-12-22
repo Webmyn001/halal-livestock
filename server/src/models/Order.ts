@@ -59,13 +59,26 @@ export interface IOrderSnapshot {
 export interface IOrder {
   /** Shown to buyers and quoted on the phone, so it never has to be re-derived. */
   orderCode: string;
-  listingId: PopulatedDoc<ListingDoc>;
-  farmerId: PopulatedDoc<UserDoc>;
+  listingId?: PopulatedDoc<ListingDoc>;
+  farmerId?: PopulatedDoc<UserDoc>;
   buyerId: PopulatedDoc<UserDoc>;
   /** The listing may be edited or taken down later, so the order keeps what was agreed. */
   snapshot: IOrderSnapshot;
   quantity: number;
+  /** Total charged to buyer (product amount + platform fee + delivery pass-through when applicable). */
   totalKobo: number;
+  /** Product amount only (excludes platform fee and delivery pass-through). Defaults to totalKobo for legacy orders. */
+  productAmountKobo?: number;
+  /** Platform fee charged to buyer (excluded from supplier product settlement base when used). */
+  platformFeeKobo?: number;
+  /** Delivery pass-through collected in checkout; excluded from commission base and supplier product settlement. */
+  deliveryFeeKobo?: number;
+  collectionMode?: 'delivery' | 'pickup';
+  supplierId?: string;
+  supplierProductId?: string;
+  agentId?: string;
+  originalRecruitingAgentId?: string;
+  availabilityConfirmationStatus?: 'not_required' | 'requested' | 'confirmed' | 'rejected';
   note?: string;
   contactName: string;
   contactPhone: string;
@@ -112,9 +125,9 @@ export type OrderDoc = HydratedDocument<IOrder>;
 const snapshotSchema = new Schema<IOrderSnapshot>(
   {
     title: { type: String, required: true },
-    species: { type: String, enum: LISTING_SPECIES, required: true },
-    listingType: { type: String, enum: LISTING_TYPES, required: true },
-    unit: { type: String, enum: LISTING_UNITS, required: true },
+    species: { type: String, required: true }, // legacy enum values or new category values
+    listingType: { type: String, required: true },
+    unit: { type: String, required: true },
     priceKobo: { type: Number, required: true },
     coverImage: { type: String, required: true },
     town: { type: String, required: true },
@@ -138,12 +151,21 @@ const timelineEventSchema = new Schema<IOrderTimelineEvent>(
 const orderSchema = new Schema<IOrder>(
   {
     orderCode: { type: String, required: true, unique: true, uppercase: true, trim: true },
-    listingId: { type: Schema.Types.ObjectId, ref: 'Listing', required: true, index: true },
-    farmerId: { type: Schema.Types.ObjectId, ref: 'User', required: true, index: true },
+    listingId: { type: Schema.Types.ObjectId, ref: 'Listing', required: false, index: true },
+    farmerId: { type: Schema.Types.ObjectId, ref: 'User', required: false, index: true },
     buyerId: { type: Schema.Types.ObjectId, ref: 'User', required: true, index: true },
     snapshot: { type: snapshotSchema, required: true },
     quantity: { type: Number, required: true, min: 1, max: 100_000 },
     totalKobo: { type: Number, required: true, min: 10_000, max: 10_000_000_000 },
+    productAmountKobo: { type: Number, min: 0 },
+    platformFeeKobo: { type: Number, min: 0, default: 0 },
+    deliveryFeeKobo: { type: Number, min: 0, default: 0 },
+    collectionMode: { type: String, enum: ['delivery', 'pickup'], default: 'delivery' },
+    supplierId: { type: Schema.Types.ObjectId, ref: 'Supplier' },
+    supplierProductId: { type: Schema.Types.ObjectId, ref: 'SupplierProduct' },
+    agentId: { type: Schema.Types.ObjectId, ref: 'User' },
+    originalRecruitingAgentId: { type: Schema.Types.ObjectId, ref: 'User' },
+    availabilityConfirmationStatus: { type: String, enum: ['not_required', 'requested', 'confirmed', 'rejected'], default: 'not_required' },
     note: { type: String, trim: true, maxlength: 500 },
     contactName: { type: String, required: true, trim: true, maxlength: 120 },
     contactPhone: { type: String, required: true, trim: true },
@@ -266,6 +288,15 @@ export function toPublicOrder(order: OrderDoc, viewer: { userId: string; role: s
     snapshot: order.snapshot,
     quantity: order.quantity,
     totalKobo: order.totalKobo,
+    productAmountKobo: order.productAmountKobo ?? order.totalKobo,
+    platformFeeKobo: order.platformFeeKobo ?? 0,
+    deliveryFeeKobo: order.deliveryFeeKobo ?? 0,
+    collectionMode: order.collectionMode ?? 'delivery',
+    supplierId: order.supplierId ? String(order.supplierId) : undefined,
+    supplierProductId: order.supplierProductId ? String(order.supplierProductId) : undefined,
+    agentId: order.agentId ? String(order.agentId) : undefined,
+    originalRecruitingAgentId: order.originalRecruitingAgentId ? String(order.originalRecruitingAgentId) : undefined,
+    availabilityConfirmationStatus: order.availabilityConfirmationStatus ?? 'not_required',
     note: order.note,
     status: order.status,
     paymentState: order.paymentState,

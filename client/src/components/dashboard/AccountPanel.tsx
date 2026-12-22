@@ -12,6 +12,7 @@ const ROLE_LABELS: Record<UserRole, string> = {
   farmer: 'Farmer',
   driver: 'Driver',
   admin: 'Administrator',
+  agent: 'Field Agent',
 };
 
 export function AccountPanel() {

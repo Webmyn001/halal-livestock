@@ -1,4 +1,4 @@
-export type UserRole = 'buyer' | 'farmer' | 'driver' | 'admin';
+export type UserRole = 'buyer' | 'farmer' | 'driver' | 'admin' | 'agent';
 
 export type KycStatus = 'none' | 'submitted' | 'approved' | 'rejected';
 
@@ -248,10 +248,19 @@ export interface OrderDelivery {
 export interface Order {
   id: string;
   orderCode: string;
-  listingId: string;
+  listingId?: string;
   snapshot: OrderSnapshot;
   quantity: number;
   totalKobo: number;
+  productAmountKobo?: number;
+  platformFeeKobo?: number;
+  deliveryFeeKobo?: number;
+  collectionMode?: 'delivery' | 'pickup';
+  supplierId?: string;
+  supplierProductId?: string;
+  agentId?: string;
+  originalRecruitingAgentId?: string;
+  availabilityConfirmationStatus?: string;
   note?: string;
   status: OrderStatus;
   paymentState: OrderPaymentState;
@@ -374,13 +383,19 @@ export interface Settlement {
   id: string;
   orderId: string;
   orderCode?: string;
-  farmerId: string;
+  farmerId?: string;
+  supplierId?: string;
+  agentId?: string;
+  originalRecruitingAgentId?: string;
   farmerName?: string;
   grossKobo: number;
+  productAmountKobo?: number;
+  platformFeeKobo?: number;
+  deliveryFeeKobo?: number;
   commissionKobo: number;
   netKobo: number;
   status: SettlementStatus;
-  /** Live KYC account, shown to staff before the transfer is made. */
+  /** Live KYC/bank account, shown to staff before the transfer is made. */
   farmerBank?: { bankName: string; accountName: string; accountNumber: string };
   /** Snapshot of the account at release; absent until the payout is marked paid out. */
   bank?: { bankName: string; accountName: string; accountNumber: string };
@@ -399,6 +414,8 @@ export interface PlatformInfo {
   supportEmail: string;
   supportPhone: string;
   maintenanceNote?: string;
+  recruitingAgentCommissionShareBps?: number;
+  assignedAgentCommissionShareBps?: number;
 }
 
 export interface AdminUserCounts {

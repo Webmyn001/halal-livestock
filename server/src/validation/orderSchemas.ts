@@ -17,6 +17,20 @@ export const createOrderSchema = z.object({
   note: z.string().trim().max(500).optional(),
 });
 
+export const createSupplierOrderSchema = z.object({
+  supplierProductId: z.string().trim().min(1, 'Choose a product'),
+  quantity: z.coerce.number().int().min(1, 'Order at least one'),
+  collectionMode: z.enum(['delivery', 'pickup']).default('delivery'),
+  deliveryFeeKobo: z.coerce.number().int().min(0).max(50_000_000).optional(),
+  contactName: z.string().trim().min(2).max(120),
+  contactPhone: phoneNumberField,
+  address: z.string().trim().min(6).max(200),
+  town: z.string().trim().min(2).max(60),
+  state: z.string().trim().min(2).max(60),
+  wantedDate: futureDate.optional(),
+  note: z.string().trim().max(500).optional(),
+});
+
 export const orderListQuerySchema = z.object({
   scope: z.enum(['buyer', 'farmer', 'all']).optional(),
   status: z
@@ -61,6 +75,7 @@ export const handoverSchema = z.object({
 });
 
 export type CreateOrderInput = z.infer<typeof createOrderSchema>;
+export type CreateSupplierOrderInput = z.infer<typeof createSupplierOrderSchema>;
 export type CancelOrderInput = z.infer<typeof cancelOrderSchema>;
 export type OrderListQuery = z.infer<typeof orderListQuerySchema>;
 export type DispatchInput = z.infer<typeof dispatchSchema>;

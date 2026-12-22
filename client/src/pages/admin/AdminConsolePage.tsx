@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from 'react';
+﻿import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import {
   FaBell,
@@ -24,7 +24,7 @@ import { Alert } from '../../components/common/Alert';
 import { Button, Spinner } from '../../components/common/Button';
 import { Input } from '../../components/common/Input';
 import { Textarea } from '../../components/common/Textarea';
-import { ApiRequestError } from '../../services/apiClient';
+import { api, ApiRequestError } from '../../services/apiClient';
 import { adminService, type ComplaintWithContact, type KycQueueEntry } from '../../services/adminService';
 import { notificationService } from '../../services/notificationService';
 import type {
@@ -55,11 +55,15 @@ import {
 const TAB_ITEMS = [
   { id: 'Overview', label: 'Overview', hint: 'Live numbers', Icon: FaGaugeHigh, aliases: ['home'] },
   { id: 'Users', label: 'Users', hint: 'Accounts & verification', Icon: FaUsers, aliases: ['accounts'] },
+  { id: 'Agents', label: 'Agents', hint: 'Field agents', Icon: FaUserCheck, aliases: [] },
+  { id: 'Suppliers', label: 'Suppliers', hint: 'Supplier registrations', Icon: FaTractor, aliases: [] },
   { id: 'Orders', label: 'Orders', hint: 'Market activity', Icon: FaClipboardList, aliases: [] },
   { id: 'Transactions & Payouts', label: 'Payouts', hint: 'Money movement', Icon: FaMoneyBillWave, aliases: ['payouts', 'transactions'] },
+  { id: 'Commissions', label: 'Commissions', hint: 'Agent earnings', Icon: FaChartLine, aliases: [] },
   { id: 'Cases', label: 'Cases', hint: 'Disputes', Icon: FaScaleBalanced, aliases: ['disputes'] },
   { id: 'Farms', label: 'Farm verification', hint: 'KYC queue', Icon: FaTractor, aliases: ['verification', 'kyc'] },
   { id: 'Complaints', label: 'Complaints', hint: 'Support inbox', Icon: FaEnvelopeOpenText, aliases: ['support'] },
+  { id: 'Audit Logs', label: 'Audit logs', hint: 'Sensitive actions', Icon: FaShieldHalved, aliases: ['audit'] },
   { id: 'Send Message', label: 'Messages & Email', hint: 'Broadcast', Icon: FaPaperPlane, aliases: ['broadcast', 'messages', 'email'] },
   { id: 'Settings', label: 'Settings', hint: 'Platform rules', Icon: FaGear, aliases: [] },
 ] as const;
@@ -91,7 +95,7 @@ export function AdminConsolePage() {
     <div className="mx-auto w-full max-w-7xl px-5 pb-16 pt-10 sm:px-8 sm:pt-12">
       <header className="flex flex-wrap items-end justify-between gap-5">
         <div>
-          <p className="eyebrow">Staff only · Operations centre</p>
+          <p className="eyebrow">Staff only Â· Operations centre</p>
           <h1 className="mt-2 text-2xl font-bold text-ink-900 sm:text-3xl">Admin Console</h1>
           <p className="mt-2 max-w-2xl text-sm leading-relaxed text-ink-500">
             One place to see users, orders, payouts and site traffic. Payouts only move when you approve them.
@@ -133,11 +137,15 @@ export function AdminConsolePage() {
         {tab === 'Users' ? (
           <UsersTab onMessageUser={(user) => { setMessageRecipient(user); setTab('Send Message'); }} />
         ) : null}
+        {tab === 'Agents' ? <AgentsTab /> : null}
+        {tab === 'Suppliers' ? <SuppliersTab /> : null}
         {tab === 'Orders' ? <OrdersTab /> : null}
         {tab === 'Transactions & Payouts' ? <PayoutsTab /> : null}
+        {tab === 'Commissions' ? <CommissionsTab /> : null}
         {tab === 'Cases' ? <CasesTab /> : null}
         {tab === 'Farms' ? <FarmsTab /> : null}
         {tab === 'Complaints' ? <ComplaintsTab /> : null}
+        {tab === 'Audit Logs' ? <AuditLogsTab /> : null}
         {tab === 'Send Message' ? (
           <MessagesTab
             initialUser={messageRecipient}
@@ -213,27 +221,27 @@ function OverviewTab({ onNavigate }: { onNavigate: (tab: Tab) => void }) {
             icon={<FaUsers />}
             label="Registered users"
             value={formatNumber(users.total)}
-            hint={`${formatNumber(users.active)} active · ${formatNumber(users.inactive)} inactive`}
+            hint={`${formatNumber(users.active)} active Â· ${formatNumber(users.inactive)} inactive`}
             tone="brand"
           />
           <KpiCard
             icon={<FaUserCheck />}
             label="Buyers"
             value={formatNumber(users.buyers)}
-            hint={`${formatNumber(users.emailVerifiedBuyers)} email confirmed · ${formatNumber(users.activeBuyers)} active`}
+            hint={`${formatNumber(users.emailVerifiedBuyers)} email confirmed Â· ${formatNumber(users.activeBuyers)} active`}
             tone="gold"
           />
           <KpiCard
             icon={<FaTractor />}
             label="Farmers"
             value={formatNumber(users.farmers)}
-            hint={`${formatNumber(users.kycApprovedFarmers)} KYC approved · ${formatNumber(users.kycSubmittedFarmers)} awaiting review`}
+            hint={`${formatNumber(users.kycApprovedFarmers)} KYC approved Â· ${formatNumber(users.kycSubmittedFarmers)} awaiting review`}
             tone="brand"
           />
           <KpiCard
             icon={<FaChartLine />}
             label="Visitors today"
-            value={analytics ? formatNumber(analytics.todayVisitors) : '—'}
+            value={analytics ? formatNumber(analytics.todayVisitors) : 'â€”'}
             hint={analytics ? `${formatNumber(analytics.periodVisitors)} in the last ${analytics.days} days` : 'Visitor tracking starting'}
             tone="stone"
           />
@@ -313,7 +321,7 @@ function VisitorChart({ analytics }: { analytics: VisitorAnalytics }) {
         <div>
           <p className="eyebrow">Traffic</p>
           <h2 className="mt-1 text-lg font-bold text-ink-900">Daily site visitors</h2>
-          <p className="mt-1 text-xs text-ink-500">One count per browser per day · times shown in {analytics.timezone}</p>
+          <p className="mt-1 text-xs text-ink-500">One count per browser per day Â· times shown in {analytics.timezone}</p>
         </div>
         <div className="rounded-xl bg-brand-50 px-4 py-2 text-right ring-1 ring-inset ring-brand-100">
           <p className="text-[11px] font-medium text-brand-700">Last {analytics.days} days</p>
@@ -559,7 +567,7 @@ function OrdersTab() {
   return (
     <div className="space-y-5">
       <div className="flex flex-wrap items-center gap-3">
-        <Input label="Search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Order code, buyer, farmer..." className="w-full sm:w-64" />
+        <Input label="Search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Order code, buyer, farmer, supplier..." className="w-full sm:w-64" />
         <label className="block">
           <span className="sr-only">Filter by status</span>
           <select value={status} onChange={(e) => setStatus(e.target.value)} className="rounded-xl border border-stone-300 bg-white px-4 py-2 text-sm text-ink-900 shadow-sm focus:border-brand-500 focus:ring-4 focus:ring-brand-500/12">
@@ -599,10 +607,10 @@ function OrdersTab() {
               <span className="min-w-0 flex-1">
                 <span className="block truncate text-sm font-semibold text-ink-900">{order.snapshot.title}</span>
                 <span className="mt-0.5 block truncate text-xs text-ink-500">
-                  {order.orderCode} · {order.buyer?.fullName ?? 'Buyer'} to {order.farmer?.fullName ?? 'Farm'} · {order.quantity} {UNIT_LABELS[order.snapshot.unit]}
+                  {order.orderCode} • {order.buyer?.fullName ?? 'Buyer'} to {order.farmer?.fullName ?? (order.supplierId ? 'Supplier' : 'Farm')} • {order.quantity} {UNIT_LABELS[order.snapshot.unit]}{order.supplierId ? ' • supplier order' : ''}
                 </span>
                 <span className="mt-1 block text-xs text-ink-400">
-                  Payout: {payoutStatusLabel(order.payoutStatus)}{order.disputeOpen ? ' · Dispute open' : ''}
+                  Payout: {payoutStatusLabel(order.payoutStatus)}{order.disputeOpen ? ' • Dispute open' : ''}
                 </span>
               </span>
               <span className={`shrink-0 rounded-full px-2.5 py-0.5 text-[11px] font-semibold ring-1 ring-inset ${orderStatusStyle(order.status)}`}>
@@ -706,12 +714,12 @@ function PayoutsTab() {
               <li key={row.id} className="rounded-card bg-white p-4 ring-1 ring-stone-200 shadow-card sm:p-5">
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div className="min-w-0">
-                    <p className="text-sm font-semibold text-ink-900">{row.farmerName ?? 'Farm'} · {row.orderCode}</p>
+                    <p className="text-sm font-semibold text-ink-900">{row.farmerName ?? (row.supplierId ? 'Supplier' : 'Farm')} • {row.orderCode}</p>
                     <p className="mt-1 text-xs text-ink-500">Created {formatDate(row.createdAt)}</p>
                     {bank ? (
                       <p className="mt-1 text-xs text-ink-700">
                         <span className="font-semibold">{row.bank ? 'Paid to' : 'Pay this account'}</span>{' '}
-                        {bank.bankName} · {bank.accountName} · {bank.accountNumber}
+                        {bank.bankName} • {bank.accountName} • {bank.accountNumber}
                       </p>
                     ) : null}
                     {row.note ? <p className="mt-1.5 text-xs text-amber-800">{row.note}</p> : null}
@@ -722,7 +730,7 @@ function PayoutsTab() {
                   <div className="text-right">
                     <p className="text-sm font-semibold text-ink-900">{formatNaira(row.netKobo)}</p>
                     <p className="mt-0.5 text-[11px] text-ink-500">
-                      {formatNaira(row.grossKobo)} gross · {formatNaira(row.commissionKobo)} commission
+                      {formatNaira(row.productAmountKobo ?? row.grossKobo)} product • {formatNaira(row.platformFeeKobo ?? row.commissionKobo)} platform fee • {formatNaira(row.deliveryFeeKobo ?? 0)} delivery
                     </p>
                     <span className="mt-1.5 inline-flex rounded-full bg-stone-100 px-2.5 py-0.5 text-[11px] font-semibold text-ink-700 ring-1 ring-inset ring-stone-200">
                       {settlementStatusLabel(row.status)}
@@ -863,8 +871,8 @@ function CasesTab() {
                 <div>
                   <p className="text-sm font-semibold text-ink-900">{DISPUTE_REASON_LABELS[row.reason]}</p>
                   <p className="mt-0.5 text-xs text-ink-500">
-                    {row.orderCode} · on {formatNaira(row.orderTotalKobo ?? 0)} · opened by{' '}
-                    {row.openedByRole === 'buyer' ? 'the buyer' : 'the farm'} · {formatDateTime(row.createdAt)}
+                    {row.orderCode} Â· on {formatNaira(row.orderTotalKobo ?? 0)} Â· opened by{' '}
+                    {row.openedByRole === 'buyer' ? 'the buyer' : 'the farm'} Â· {formatDateTime(row.createdAt)}
                   </p>
                 </div>
                 <span className="rounded-full bg-stone-100 px-3 py-1 text-[11px] font-semibold text-ink-700 ring-1 ring-inset ring-stone-200">
@@ -998,7 +1006,7 @@ function FarmsTab() {
                 <div className="min-w-0">
                   <p className="text-sm font-semibold text-ink-900">{row.profile?.farmName ?? row.fullName}</p>
                   <p className="mt-0.5 text-xs text-ink-500">
-                    {row.fullName} · {row.email} · {row.phoneNumber}
+                    {row.fullName} Â· {row.email} Â· {row.phoneNumber}
                   </p>
                   <p className="mt-1 text-xs text-ink-500">
                     {row.isEmailVerified ? 'Email confirmed' : 'Email not confirmed'}
@@ -1324,7 +1332,7 @@ function UsersTab({ onMessageUser }: { onMessageUser: (user: User) => void }) {
 
             <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-stone-100 pt-4">
               <p className="text-xs text-ink-500">
-                Showing {showingFrom}–{showingTo} of {formatNumber(rows.total)}
+                Showing {showingFrom}â€“{showingTo} of {formatNumber(rows.total)}
               </p>
               <div className="flex items-center gap-2">
                 <Button
@@ -1425,8 +1433,8 @@ function ComplaintsTab() {
             <li key={row.id} className="rounded-card bg-white p-5 ring-1 ring-stone-200 shadow-card">
               <p className="text-sm font-semibold text-ink-900">{CATEGORY_LABELS[row.category]}</p>
               <p className="mt-0.5 text-xs text-ink-500">
-                {row.reporterName ?? 'Anonymous'} · {row.reporterEmail}
-                {row.reporterPhone ? ` · ${row.reporterPhone}` : ''} · {formatDateTime(row.createdAt)}
+                {row.reporterName ?? 'Anonymous'} Â· {row.reporterEmail}
+                {row.reporterPhone ? ` Â· ${row.reporterPhone}` : ''} Â· {formatDateTime(row.createdAt)}
               </p>
               {row.orderReference ? <p className="mt-1 text-xs text-ink-500">Order {row.orderReference}</p> : null}
               <p className="mt-3 whitespace-pre-line text-sm leading-relaxed text-ink-700">{row.message}</p>
@@ -1524,6 +1532,20 @@ function SettingsTab() {
           onChange={(event) => setSettings({ ...settings, disputeWindowDays: Number(event.target.value.replace(/\D/g, '')) || 0 })}
           inputMode="numeric"
           hint="How long a buyer has after handover to open a case."
+        />
+        <Input
+          label="Recruiting agent share (bps of platform commission)"
+          value={String(settings.recruitingAgentCommissionShareBps ?? 5000)}
+          onChange={(event) => setSettings({ ...settings, recruitingAgentCommissionShareBps: Number(event.target.value.replace(/\D/g, '')) || 0 })}
+          inputMode="numeric"
+          hint={`${((settings.recruitingAgentCommissionShareBps ?? 5000) / 100).toFixed(2)}% of platform commission on the first completed sale from a recruited supplier.`}
+        />
+        <Input
+          label="Assigned agent share (bps of platform commission)"
+          value={String(settings.assignedAgentCommissionShareBps ?? 3000)}
+          onChange={(event) => setSettings({ ...settings, assignedAgentCommissionShareBps: Number(event.target.value.replace(/\D/g, '')) || 0 })}
+          inputMode="numeric"
+          hint={`${((settings.assignedAgentCommissionShareBps ?? 3000) / 100).toFixed(2)}% of platform commission on subsequent completed sales.`}
         />
         <Input
           label="Support email"
@@ -1739,13 +1761,13 @@ function MessagesTab({
                 placeholder="Full name, email or phone number"
                 hint="Type at least two characters to find an account."
               />
-              {searching ? <p className="text-xs text-ink-500">Searching accounts…</p> : null}
+              {searching ? <p className="text-xs text-ink-500">Searching accountsâ€¦</p> : null}
               {selectedUser ? (
                 <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-brand-50 p-4 ring-1 ring-brand-200">
                   <div>
                     <p className="text-sm font-semibold text-brand-900">{selectedUser.fullName}</p>
                     <p className="text-xs text-brand-700">
-                      {selectedUser.email} · {selectedUser.phoneNumber} · {selectedUser.role}
+                      {selectedUser.email} Â· {selectedUser.phoneNumber} Â· {selectedUser.role}
                     </p>
                   </div>
                   <Button type="button" size="sm" variant="secondary" onClick={() => setSelectedUser(null)}>
@@ -1866,7 +1888,7 @@ function MessagesTab({
                   label="Action link (optional)"
                   value={link}
                   onChange={(event) => setLink(event.target.value)}
-                  placeholder="/marketplace or https://…"
+                  placeholder="/marketplace or https://â€¦"
                   hint="Users can open this from the alert or email."
                   maxLength={300}
                 />
@@ -1911,3 +1933,320 @@ function MessagesTab({
     </div>
   );
 }
+
+function AgentsTab() {
+  const [items, setItems] = useState<any[]>([]);
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState<string | null>(null);
+
+  const load = useCallback(async () => {
+    try { setItems(await adminService.listAgents()); setError(''); }
+    catch (err) { setError(err instanceof ApiRequestError ? err.message : 'Could not load agents.'); }
+  }, []);
+  useEffect(() => { void load(); }, [load]);
+
+  async function review(userId: string, status: string) {
+    const note = window.prompt(`Optional note for ${status}:`) ?? '';
+    setBusy(userId);
+    try { await adminService.reviewAgent(userId, status, note); await load(); }
+    catch (err) { window.alert(err instanceof ApiRequestError ? err.message : 'Action failed.'); }
+    finally { setBusy(null); }
+  }
+
+  if (error) return <LoadError message={error} />;
+  if (!items.length && !error) return <div className="space-y-4"><h2 className="font-display text-lg font-semibold text-ink-900">Agents</h2><p className="text-sm text-ink-500">No agent accounts found.</p></div>;
+
+  return (
+    <div className="space-y-4">
+      <div>
+        <h2 className="font-display text-lg font-semibold text-ink-900">Field agents</h2>
+        <p className="mt-1 text-sm text-ink-500">Approve agents before they can register suppliers or manage stock. Agents cannot self-approve.</p>
+      </div>
+      <div className="overflow-x-auto rounded-2xl border border-stone-200 bg-white shadow-card">
+        <table className="min-w-full text-sm">
+          <thead className="bg-stone-50 text-left text-xs uppercase tracking-wide text-ink-500">
+            <tr><th className="px-4 py-3">Agent</th><th className="px-4 py-3">Phone</th><th className="px-4 py-3">Status</th><th className="px-4 py-3">Suppliers</th><th className="px-4 py-3">Actions</th></tr>
+          </thead>
+          <tbody className="divide-y divide-stone-100">
+            {items.map((a) => (
+              <tr key={a.user?.id ?? a.id}>
+                <td className="px-4 py-3"><p className="font-medium text-ink-900">{a.user?.fullName ?? '—'}</p><p className="text-xs text-ink-500">{a.user?.email}</p></td>
+                <td className="px-4 py-3 text-ink-700">{a.user?.phoneNumber ?? '—'}</td>
+                <td className="px-4 py-3"><span className="rounded-full bg-stone-100 px-2.5 py-1 text-xs font-semibold capitalize text-ink-700">{a.profile?.approvalStatus ?? 'pending'}</span></td>
+                <td className="px-4 py-3 text-ink-700">{a.supplierCount ?? 0}</td>
+                <td className="px-4 py-3">
+                  <div className="flex flex-wrap gap-2">
+                    <Button size="sm" onClick={() => void review(a.user?.id, 'approved')} disabled={busy === a.user?.id || a.profile?.approvalStatus === 'approved'}>Approve</Button>
+                    <Button size="sm" variant="secondary" onClick={() => void review(a.user?.id, 'suspended')} disabled={busy === a.user?.id || a.profile?.approvalStatus === 'suspended'}>Suspend</Button>
+                  </div>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+}
+
+function SuppliersTab() {
+  const [items, setItems] = useState<any[]>([]);
+  const [agents, setAgents] = useState<any[]>([]);
+  const [selected, setSelected] = useState<any>(null);
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState('');
+
+  const load = useCallback(async () => {
+    try {
+      const [suppliers, agentList] = await Promise.all([adminService.listSuppliers(), adminService.listAgents().catch(() => [])]);
+      setItems(suppliers); setAgents(agentList); setError('');
+    } catch (err) { setError(err instanceof ApiRequestError ? err.message : 'Could not load suppliers.'); }
+  }, []);
+  useEffect(() => { void load(); }, [load]);
+
+  async function openSupplier(id: string) {
+    setBusy('open');
+    try { setSelected(await adminService.getSupplier(id)); }
+    catch (err) { window.alert(err instanceof ApiRequestError ? err.message : 'Could not load supplier.'); }
+    finally { setBusy(''); }
+  }
+
+  async function reviewSupplier(status: string) {
+    if (!selected?.supplier?.id) return;
+    const note = window.prompt(`Optional note for ${status}:`) ?? '';
+    setBusy('review');
+    try { await adminService.reviewSupplier(selected.supplier.id, status, note); await openSupplier(selected.supplier.id); await load(); }
+    catch (err) { window.alert(err instanceof ApiRequestError ? err.message : 'Review failed.'); }
+    finally { setBusy(''); }
+  }
+
+  async function assignSupplier() {
+    if (!selected?.supplier?.id) return;
+    const agentId = window.prompt('Enter agent user ID to assign (see Agents tab):');
+    if (!agentId) return;
+    const reason = window.prompt('Reason (optional):') ?? '';
+    setBusy('assign');
+    try { await adminService.assignSupplier(selected.supplier.id, agentId.trim(), reason); await openSupplier(selected.supplier.id); await load(); }
+    catch (err) { window.alert(err instanceof ApiRequestError ? err.message : 'Assignment failed.'); }
+    finally { setBusy(''); }
+  }
+
+  async function reviewDoc(docId: string, status: string) {
+    const note = window.prompt(`Optional note for ${status}:`) ?? '';
+    setBusy(docId);
+    try { await adminService.reviewSupplierDocument(docId, status, note); if (selected?.supplier?.id) await openSupplier(selected.supplier.id); }
+    catch (err) { window.alert(err instanceof ApiRequestError ? err.message : 'Document review failed.'); }
+    finally { setBusy(''); }
+  }
+
+  async function reviewBank(bankId: string, status: string) {
+    const note = window.prompt(`Optional note for ${status}:`) ?? '';
+    setBusy(bankId);
+    try { await adminService.reviewSupplierBank(bankId, status, note); if (selected?.supplier?.id) await openSupplier(selected.supplier.id); }
+    catch (err) { window.alert(err instanceof ApiRequestError ? err.message : 'Bank review failed.'); }
+    finally { setBusy(''); }
+  }
+
+  async function downloadDoc(docId: string) {
+    try {
+      const res = await api.get(`/admin/supplier-documents/${docId}/download`, { responseType: 'blob' });
+      const url = URL.createObjectURL(res.data as Blob);
+      window.open(url, '_blank', 'noopener,noreferrer');
+      setTimeout(() => URL.revokeObjectURL(url), 30000);
+    } catch (err) {
+      window.alert('Could not download document. Make sure you are logged in as admin.');
+    }
+  }
+
+  if (error) return <LoadError message={error} />;
+
+  return (
+    <div className="space-y-4">
+      <div>
+        <h2 className="font-display text-lg font-semibold text-ink-900">Suppliers</h2>
+        <p className="mt-1 text-sm text-ink-500">Review supplier registrations, signed forms, bank verification, and assignment. Signed forms are private.</p>
+      </div>
+      <div className="grid gap-4 lg:grid-cols-2">
+        <div className="overflow-x-auto rounded-2xl border border-stone-200 bg-white shadow-card">
+          <table className="min-w-full text-sm">
+            <thead className="bg-stone-50 text-left text-xs uppercase tracking-wide text-ink-500">
+              <tr><th className="px-4 py-3">Business</th><th className="px-4 py-3">Location</th><th className="px-4 py-3">Status</th><th className="px-4 py-3"></th></tr>
+            </thead>
+            <tbody className="divide-y divide-stone-100">
+              {items.map((s) => (
+                <tr key={s.id}>
+                  <td className="px-4 py-3"><p className="font-medium text-ink-900">{s.businessName}</p><p className="text-xs text-ink-500">{s.ownerName} • {s.phoneNumber}</p></td>
+                  <td className="px-4 py-3 text-ink-700">{s.town}, {s.state}</td>
+                  <td className="px-4 py-3"><span className="rounded-full bg-stone-100 px-2.5 py-1 text-xs font-semibold capitalize">{s.verificationStatus}</span></td>
+                  <td className="px-4 py-3"><Button size="sm" variant="secondary" onClick={() => void openSupplier(s.id)}>Open</Button></td>
+                </tr>
+              ))}
+              {!items.length ? <tr><td className="px-4 py-6 text-sm text-ink-500" colSpan={4}>No suppliers found.</td></tr> : null}
+            </tbody>
+          </table>
+        </div>
+
+        <div className="rounded-2xl border border-stone-200 bg-white p-5 shadow-card">
+          {!selected ? <p className="text-sm text-ink-500">Select a supplier to review details.</p> : (
+            <div className="space-y-4">
+              <div>
+                <p className="text-lg font-semibold text-ink-900">{selected.supplier?.businessName}</p>
+                <p className="text-sm text-ink-600">{selected.supplier?.ownerName} • {selected.supplier?.phoneNumber}</p>
+                <p className="text-sm text-ink-600">{selected.supplier?.address}, {selected.supplier?.town}, {selected.supplier?.state}</p>
+                <p className="text-xs text-ink-500 mt-1">Status: {selected.supplier?.verificationStatus} • Active: {String(selected.supplier?.isActive)}</p>
+                <p className="text-xs text-ink-500">Assigned agent: {String(selected.supplier?.currentAssignedAgentId ?? '—')} • Recruiting agent: {String(selected.supplier?.originalRecruitingAgentId ?? '—')}</p>
+              </div>
+              <div className="flex flex-wrap gap-2">
+                <Button size="sm" onClick={() => void reviewSupplier('approved')} disabled={busy==='review'}>Approve</Button>
+                <Button size="sm" variant="secondary" onClick={() => void reviewSupplier('rejected')} disabled={busy==='review'}>Reject</Button>
+                <Button size="sm" variant="secondary" onClick={() => void reviewSupplier('needs_correction')} disabled={busy==='review'}>Needs correction</Button>
+                <Button size="sm" variant="secondary" onClick={() => void assignSupplier()} disabled={busy==='assign'}>Assign/Reassign</Button>
+              </div>
+
+              <div>
+                <p className="font-medium text-ink-900">Documents</p>
+                <div className="mt-2 space-y-2">
+                  {(selected.documents ?? []).map((d: any) => (
+                    <div key={d.id} className="rounded-xl border border-stone-200 p-3 text-sm">
+                      <p className="font-medium">{d.type} <span className="text-xs text-ink-500">({d.verificationStatus})</span></p>
+                      <p className="text-xs text-ink-500">{d.originalName}</p>
+                      <div className="mt-2 flex flex-wrap gap-2">
+                        <Button size="sm" variant="secondary" onClick={() => void downloadDoc(d.id)}>Download/View</Button>
+                        <Button size="sm" onClick={() => void reviewDoc(d.id, 'approved')} disabled={busy===d.id}>Approve</Button>
+                        <Button size="sm" variant="secondary" onClick={() => void reviewDoc(d.id, 'rejected')} disabled={busy===d.id}>Reject</Button>
+                      </div>
+                    </div>
+                  ))}
+                  {!selected.documents?.length ? <p className="text-sm text-ink-500">No documents uploaded.</p> : null}
+                </div>
+              </div>
+
+              <div>
+                <p className="font-medium text-ink-900">Bank accounts</p>
+                <div className="mt-2 space-y-2">
+                  {(selected.bankAccounts ?? []).map((b: any) => (
+                    <div key={b.id} className="rounded-xl border border-stone-200 p-3 text-sm">
+                      <p className="font-medium">{b.bankName} • {b.accountName}</p>
+                      <p className="text-xs text-ink-500">{b.accountNumberMasked ?? '****'} • {b.verificationStatus}{b.isActive ? ' • active' : ''}</p>
+                      <div className="mt-2 flex flex-wrap gap-2">
+                        <Button size="sm" onClick={() => void reviewBank(b.id, 'verified')} disabled={busy===b.id}>Verify</Button>
+                        <Button size="sm" variant="secondary" onClick={() => void reviewBank(b.id, 'rejected')} disabled={busy===b.id}>Reject</Button>
+                      </div>
+                    </div>
+                  ))}
+                  {!selected.bankAccounts?.length ? <p className="text-sm text-ink-500">No bank account submitted.</p> : null}
+                </div>
+              </div>
+
+              <div>
+                <p className="font-medium text-ink-900">Assignment history</p>
+                <div className="mt-2 space-y-1 text-xs text-ink-600">
+                  {(selected.assignments ?? []).map((h: any) => (
+                    <div key={h.id} className="rounded-lg bg-stone-50 px-3 py-2">
+                      {h.previousAgentId ? String(h.previousAgentId) : 'none'} → {String(h.newAgentId)} • {new Date(h.createdAt).toLocaleString()} {h.reason ? `• ${h.reason}` : ''}
+                    </div>
+                  ))}
+                  {!selected.assignments?.length ? <p className="text-sm text-ink-500">No assignment history.</p> : null}
+                </div>
+              </div>
+            </div>
+          )}
+        </div>
+      </div>
+      <p className="text-xs text-ink-500">Agent IDs for assignment: {agents.map((a: any) => `${a.user?.fullName} (${a.user?.id})`).join(' • ') || 'No agents loaded'}</p>
+    </div>
+  );
+}
+
+function CommissionsTab() {
+  const [items, setItems] = useState<any[]>([]);
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState('');
+
+  const load = useCallback(async () => {
+    try { setItems(await adminService.listCommissions()); setError(''); }
+    catch (err) { setError(err instanceof ApiRequestError ? err.message : 'Could not load commissions.'); }
+  }, []);
+  useEffect(() => { void load(); }, [load]);
+
+  async function updateStatus(id: string, status: string) {
+    const note = window.prompt(`Optional note for ${status}:`) ?? '';
+    setBusy(id);
+    try { await adminService.updateCommissionStatus(id, status, note); await load(); }
+    catch (err) { window.alert(err instanceof ApiRequestError ? err.message : 'Could not update commission.'); }
+    finally { setBusy(''); }
+  }
+
+  if (error) return <LoadError message={error} />;
+  return (
+    <div className="space-y-4">
+      <div>
+        <h2 className="font-display text-lg font-semibold text-ink-900">Agent commissions</h2>
+        <p className="mt-1 text-sm text-ink-500">Commissions are calculated from platform fee only (never product price). Payable only after successful completion.</p>
+      </div>
+      <div className="overflow-x-auto rounded-2xl border border-stone-200 bg-white shadow-card">
+        <table className="min-w-full text-sm">
+          <thead className="bg-stone-50 text-left text-xs uppercase tracking-wide text-ink-500">
+            <tr><th className="px-4 py-3">Date</th><th className="px-4 py-3">Order</th><th className="px-4 py-3">Recruiting share</th><th className="px-4 py-3">Assigned share</th><th className="px-4 py-3">Platform fee</th><th className="px-4 py-3">Status</th><th className="px-4 py-3">Actions</th></tr>
+          </thead>
+          <tbody className="divide-y divide-stone-100">
+            {items.map((c) => (
+              <tr key={c.id}>
+                <td className="px-4 py-3 text-ink-700">{c.createdAt ? new Date(c.createdAt).toLocaleString() : '—'}</td>
+                <td className="px-4 py-3 text-ink-700">{String(c.orderId ?? '—').slice(-8)}</td>
+                <td className="px-4 py-3 text-ink-700">{formatNaira(c.recruitingShareKobo ?? 0)}{c.originalRecruitingAgentId ? <div className="text-xs text-ink-500">{String(c.originalRecruitingAgentId).slice(-6)}</div> : null}</td>
+                <td className="px-4 py-3 text-ink-700">{formatNaira(c.assignedShareKobo ?? 0)}{c.currentAssignedAgentId ? <div className="text-xs text-ink-500">{String(c.currentAssignedAgentId).slice(-6)}</div> : null}</td>
+                <td className="px-4 py-3 font-medium text-ink-900">{formatNaira(c.platformFeeKobo ?? 0)}</td>
+                <td className="px-4 py-3"><span className="rounded-full bg-stone-100 px-2.5 py-1 text-xs font-semibold capitalize">{c.status}</span><div className="text-xs text-ink-500 mt-1">{c.note ?? ''}</div></td>
+                <td className="px-4 py-3">
+                  {c.status !== 'reversed' ? (
+                    <div className="flex flex-wrap gap-2">
+                      <Button size="sm" onClick={() => void updateStatus(c.id, 'paid')} disabled={busy === c.id || c.status === 'paid'}>Mark paid</Button>
+                      <Button size="sm" variant="secondary" onClick={() => void updateStatus(c.id, 'payable')} disabled={busy === c.id || c.status === 'payable'}>Mark payable</Button>
+                    </div>
+                  ) : null}
+                </td>
+              </tr>
+            ))}
+            {!items.length ? <tr><td className="px-4 py-6 text-sm text-ink-500" colSpan={7}>No commission records yet.</td></tr> : null}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+}
+
+function AuditLogsTab() {
+  const [items, setItems] = useState<any[]>([]);
+  const [error, setError] = useState('');
+  useEffect(() => { adminService.listAuditLogs().then(setItems).catch((err) => setError(err instanceof ApiRequestError ? err.message : 'Could not load audit logs.')); }, []);
+  if (error) return <LoadError message={error} />;
+  return (
+    <div className="space-y-4">
+      <div>
+        <h2 className="font-display text-lg font-semibold text-ink-900">Audit logs</h2>
+        <p className="mt-1 text-sm text-ink-500">Sensitive admin/agent actions are recorded here.</p>
+      </div>
+      <div className="overflow-x-auto rounded-2xl border border-stone-200 bg-white shadow-card">
+        <table className="min-w-full text-sm">
+          <thead className="bg-stone-50 text-left text-xs uppercase tracking-wide text-ink-500">
+            <tr><th className="px-4 py-3">Time</th><th className="px-4 py-3">Actor</th><th className="px-4 py-3">Action</th><th className="px-4 py-3">Entity</th><th className="px-4 py-3">Summary</th></tr>
+          </thead>
+          <tbody className="divide-y divide-stone-100">
+            {items.map((l) => (
+              <tr key={l.id}>
+                <td className="px-4 py-3 text-ink-700 whitespace-nowrap">{l.createdAt ? new Date(l.createdAt).toLocaleString() : 'â€”'}</td>
+                <td className="px-4 py-3 text-ink-700">{String(l.actorRole ?? 'system')}{l.actorUserId ? ` (${String(l.actorUserId).slice(-6)})` : ''}</td>
+                <td className="px-4 py-3 text-ink-700">{l.action}</td>
+                <td className="px-4 py-3 text-ink-700">{l.entityType}{l.entityId ? ` #${String(l.entityId).slice(-6)}` : ''}</td>
+                <td className="px-4 py-3 text-ink-700">{l.summary ?? 'â€”'}</td>
+              </tr>
+            ))}
+            {!items.length ? <tr><td className="px-4 py-6 text-sm text-ink-500" colSpan={5}>No audit logs yet.</td></tr> : null}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+}
+

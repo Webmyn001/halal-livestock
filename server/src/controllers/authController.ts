@@ -1,4 +1,5 @@
 import type { Request, Response } from 'express';
+import { AgentProfile } from '../models/AgentProfile';
 import { User, hashPassword, toPublicUser, type UserDoc } from '../models/User';
 import { sendEmailVerification, sendPasswordReset } from '../services/authMessages';
 import { consumeLink, issueToken } from '../services/verificationTokens';
@@ -59,6 +60,10 @@ export async function register(req: Request, res: Response): Promise<void> {
     passwordHash: await hashPassword(password),
     role,
   });
+
+  if (role === 'agent') {
+    await AgentProfile.create({ userId: user._id, approvalStatus: 'pending', phoneNumber });
+  }
 
   const token = await issueToken(user.id, 'email_verification');
   await deliver(sendEmailVerification(user, token));

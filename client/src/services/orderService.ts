@@ -4,7 +4,7 @@ import type { Checkout, NewOrderPayload, Order, OrderPage, OrderStatus } from '.
 export const MAX_ORDER_QUANTITY = 100_000;
 
 export interface OrderListFilters {
-  scope?: 'buyer' | 'farmer';
+  scope?: 'buyer' | 'farmer' | 'agent';
   status?: OrderStatus;
   page?: number;
   limit?: number;
@@ -31,6 +31,22 @@ export const orderService = {
 
   async create(payload: NewOrderPayload): Promise<Order> {
     const data = await request<{ order: Order }>({ method: 'POST', url: '/orders', data: payload });
+    return data.order;
+  },
+
+  async createSupplierProductOrder(payload: {
+    supplierProductId: string;
+    quantity: number;
+    collectionMode: 'delivery' | 'pickup';
+    deliveryFeeKobo?: number;
+    contactName: string;
+    contactPhone: string;
+    address: string;
+    town: string;
+    state: string;
+    note?: string;
+  }): Promise<Order> {
+    const data = await request<{ order: Order }>({ method: 'POST', url: '/orders/supplier-products', data: payload });
     return data.order;
   },
 

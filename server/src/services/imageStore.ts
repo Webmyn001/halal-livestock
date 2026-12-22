@@ -37,6 +37,11 @@ export function disputeFolder(userId: string): string {
   return `disputes/${userId}`;
 }
 
+/** Public product photos for a supplier, kept separate from private signed registration documents. */
+export function supplierProductFolder(supplierId: string): string {
+  return `supplier-products/${supplierId}`;
+}
+
 /** The identity document a farmer uploads once during verification. */
 export function kycFolder(userId: string): string {
   return `kyc/${userId}`;
@@ -73,7 +78,7 @@ export async function storeImage(file: Express.Multer.File, folder: string): Pro
 
 export async function deleteImage(publicId: string, folder: string): Promise<void> {
   if (!publicId.startsWith(`${ownedPrefix(folder)}/`)) {
-    throw ApiError.forbidden('That image does not belong to this listing');
+    throw ApiError.forbidden('That image does not belong to this record');
   }
 
   if (env.STORAGE_PROVIDER === 'cloudinary') {

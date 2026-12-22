@@ -24,6 +24,8 @@ export const deleteUserSchema = z.object({
 export const settingsSchema = z
   .object({
     commissionBps: z.coerce.number().int().min(0).max(5_000),
+    recruitingAgentCommissionShareBps: z.coerce.number().int().min(0).max(10_000).optional(),
+    assignedAgentCommissionShareBps: z.coerce.number().int().min(0).max(10_000).optional(),
     disputeWindowDays: z.coerce.number().int().min(0).max(30),
     supportEmail: z.string().trim().min(5).max(120),
     supportPhone: z.string().trim().min(7).max(20),
@@ -38,7 +40,7 @@ export const moderateListingSchema = z.object({
 });
 
 export const userListQuerySchema = z.object({
-  role: z.enum(['buyer', 'farmer', 'driver', 'admin']).optional(),
+  role: z.enum(['buyer', 'farmer', 'driver', 'admin', 'agent']).optional(),
   verification: z
     .enum(['all', 'active', 'inactive', 'email_verified', 'email_unverified', 'kyc_approved', 'kyc_submitted', 'kyc_rejected'])
     .optional(),

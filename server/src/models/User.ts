@@ -2,7 +2,7 @@ import bcrypt from 'bcryptjs';
 import { Schema, model, type HydratedDocument, type Model } from 'mongoose';
 import { env } from '../config/env';
 
-export const USER_ROLES = ['buyer', 'farmer', 'driver', 'admin'] as const;
+export const USER_ROLES = ['buyer', 'farmer', 'driver', 'admin', 'agent'] as const;
 export type UserRole = (typeof USER_ROLES)[number];
 
 export const KYC_STATUSES = ['none', 'submitted', 'approved', 'rejected'] as const;

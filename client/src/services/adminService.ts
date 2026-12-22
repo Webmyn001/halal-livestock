@@ -142,4 +142,53 @@ export const adminService = {
     const data = await request<{ settings: PlatformInfo }>({ method: 'PUT', url: '/admin/settings', data: patch });
     return data.settings;
   },
+
+  async listAgents(): Promise<any[]> {
+    const data = await request<{ items: any[] }>({ method: 'GET', url: '/admin/agents' });
+    return data.items;
+  },
+  async reviewAgent(userId: string, status: string, note?: string): Promise<any> {
+    const data = await request<{ agent: any; profile: any }>({ method: 'PATCH', url: `/admin/agents/${userId}/review`, data: { status, note } });
+    return data;
+  },
+  async listSuppliers(): Promise<any[]> {
+    const data = await request<{ items: any[] }>({ method: 'GET', url: '/admin/suppliers' });
+    return data.items;
+  },
+  async getSupplier(id: string): Promise<any> {
+    const data = await request<any>({ method: 'GET', url: `/admin/suppliers/${id}` });
+    return data;
+  },
+  async reviewSupplier(id: string, status: string, note?: string): Promise<any> {
+    const data = await request<{ supplier: any }>({ method: 'PATCH', url: `/admin/suppliers/${id}/review`, data: { status, note } });
+    return data.supplier;
+  },
+  async assignSupplier(id: string, agentId: string, reason?: string): Promise<any> {
+    const data = await request<{ supplier: any }>({ method: 'POST', url: `/admin/suppliers/${id}/assign`, data: { agentId, reason } });
+    return data.supplier;
+  },
+  async reviewSupplierDocument(docId: string, status: string, note?: string): Promise<any> {
+    const data = await request<{ document: any }>({ method: 'PATCH', url: `/admin/supplier-documents/${docId}/review`, data: { status, note } });
+    return data.document;
+  },
+  async reviewSupplierBank(bankId: string, status: string, note?: string): Promise<any> {
+    const data = await request<{ bank: any }>({ method: 'PATCH', url: `/admin/supplier-bank/${bankId}/review`, data: { status, note } });
+    return data.bank;
+  },
+  async listCommissions(): Promise<any[]> {
+    const data = await request<{ items: any[] }>({ method: 'GET', url: '/admin/commissions' });
+    return data.items;
+  },
+  async updateCommissionStatus(id: string, status: string, note?: string): Promise<any> {
+    const data = await request<{ commission: any }>({ method: 'PATCH', url: `/admin/commissions/${id}/status`, data: { status, note } });
+    return data.commission;
+  },
+  async listAuditLogs(params?: Record<string, string>): Promise<any[]> {
+    const data = await request<{ items: any[] }>({ method: 'GET', url: '/admin/audit-logs', params });
+    return data.items;
+  },
+  supplierDocumentDownloadUrl(docId: string): string {
+    // Use direct URL with auth handled by browser? No, needs token. We'll use fetch in UI.
+    return `/api/v1/admin/supplier-documents/${docId}/download`;
+  },
 };

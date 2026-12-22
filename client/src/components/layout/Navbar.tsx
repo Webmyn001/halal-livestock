@@ -16,6 +16,7 @@ const NAV_LINKS = [
 const ROLE_LINKS: Partial<Record<UserRole, { to: string; label: string }>> = {
   buyer: { to: '/orders', label: 'My orders' },
   farmer: { to: '/orders', label: 'Orders' },
+  agent: { to: '/orders', label: 'Orders' },
   admin: { to: '/admin/dashboard', label: 'Admin console' },
 };
 
@@ -181,5 +182,7 @@ export function Navbar() {
 }
 
 export function dashboardPath(role: UserRole): string {
-  return role === 'driver' ? '/deliveries' : `/${role}/dashboard`;
+  if (role === 'driver') return '/deliveries';
+  if (role === 'agent') return '/agent/dashboard';
+  return `/${role}/dashboard`;
 }

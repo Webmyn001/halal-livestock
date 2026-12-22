@@ -41,6 +41,7 @@ const envSchema = z.object({
   CLOUDINARY_API_KEY: z.string().optional(),
   CLOUDINARY_API_SECRET: z.string().optional(),
   UPLOAD_DIR: z.string().default('uploads'),
+  PRIVATE_UPLOAD_DIR: z.string().default('uploads-private'),
   // Local files are served by this API, so image URLs must point here rather than at the web app.
   PUBLIC_API_URL: z.string().default('http://localhost:4000'),
 
