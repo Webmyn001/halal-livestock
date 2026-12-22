@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+﻿import { useEffect, useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { FaMagnifyingGlass, FaXmark } from 'react-icons/fa6';
 import { Alert } from '../../components/common/Alert';
@@ -183,26 +183,42 @@ export function MarketplacePage() {
   const hasFilters = Boolean(filters.species || filters.type || filters.q);
   const listings = result?.listings ?? [];
 
-  // Buyers browse, farmers post. The CTA follows whoever is looking.
+  // Buyers browse, farmers post. Suppliers are onboarded by agents.
   const sellCta =
     user?.role === 'farmer'
       ? { to: '/farmer/post-livestock', label: 'Post your livestock' }
-      : !user
-        ? { to: '/register', label: 'Sell your livestock' }
-        : null;
+      : user?.role === 'agent'
+        ? { to: '/agent/dashboard', label: 'Manage suppliers' }
+        : !user
+          ? { to: '/register', label: 'Register as buyer or agent' }
+          : null;
 
   return (
     <div>
       <section className="border-b border-stone-200 bg-stone-50">
         <div className="page-shell py-11 sm:py-14">
-          <p className="eyebrow">Marketplace</p>
+          <p className="eyebrow">Community marketplace â€¢ Starting from Ibadan</p>
           <h1 className="mt-3 text-balance text-3xl font-bold text-ink-900 sm:text-4xl">
-            Live livestock and halal processed stock from verified farms
+            Source livestock and food supplies from verified local suppliers
           </h1>
-          <p className="mt-4 max-w-2xl text-base leading-relaxed text-ink-500">
-            Every farmer here confirms an email and a phone number. Look at the photos, compare prices and message the
-            farm when something fits your order.
+          <p className="mt-4 max-w-3xl text-base leading-relaxed text-ink-500">
+            Browse confirmed products from agent-onboarded suppliers. Livestock is available now; frozen poultry and fish are rolling out as stock is confirmed. Prices are shown per unit, with platform fees itemized at checkout.
           </p>
+          <div className="mt-6 grid gap-3 sm:grid-cols-3">
+            {[
+              { name: 'Live livestock', img: '/images/sheep.jpg', note: 'Available now' },
+              { name: 'Frozen poultry', img: '/images/frozen-poultry.jpg', note: 'Phased rollout' },
+              { name: 'Frozen fish', img: '/images/frozen-fish.jpg', note: 'Phased rollout' },
+            ].map((c) => (
+              <button key={c.name} type="button" onClick={() => { setSupplierCategory(c.name === 'Live livestock' ? 'livestock' : c.name === 'Frozen poultry' ? 'frozen_poultry' : 'frozen_fish'); document.getElementById('supplier-products')?.scrollIntoView({ behavior: 'smooth' }); }} className="group overflow-hidden rounded-2xl bg-white text-left ring-1 ring-stone-200 shadow-card hover:shadow-lift transition">
+                <img src={c.img} alt={c.name} className="h-28 w-full object-cover group-hover:scale-[1.02] transition duration-300" loading="lazy" />
+                <div className="p-3 flex items-center justify-between gap-2">
+                  <span className="text-sm font-semibold text-ink-900">{c.name}</span>
+                  <span className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${c.note === 'Available now' ? 'bg-emerald-50 text-emerald-700' : 'bg-amber-50 text-amber-800'}`}>{c.note}</span>
+                </div>
+              </button>
+            ))}
+          </div>
 
           <form
             role="search"
@@ -287,6 +303,99 @@ export function MarketplacePage() {
             </select>
           </div>
         </div>
+
+        <section id="supplier-products" className="mt-10 mb-10 border-b border-stone-200 pb-10">
+          <div className="max-w-3xl">
+            <p className="text-sm font-semibold uppercase tracking-wide text-brand-700">Community suppliers (agent-onboarded)</p>
+            <h2 className="mt-2 text-2xl font-bold text-ink-900">Confirmed products from local suppliers</h2>
+            <p className="mt-2 text-sm leading-relaxed text-ink-600">
+              Starting from Ibadan. Livestock is available now; frozen poultry, frozen fish, and selected categories are added as suppliers are onboarded and stock is confirmed. Compare price per unit, location, and freshness before ordering.
+            </p></div>
+          {supplierMsg ? <div className="mt-4"><Alert tone="info">{supplierMsg}</Alert></div> : null}
+          <div className="mt-6 flex flex-wrap gap-3 rounded-2xl border border-stone-200 bg-white p-4">
+            <label className="text-xs text-ink-600">Category
+              <select value={supplierCategory} onChange={(e) => setSupplierCategory(e.target.value)} className="ml-2 rounded-xl border border-stone-300 px-3 py-2 text-sm text-ink-900">
+                <option value="">All categories</option>
+                {['livestock','frozen_poultry','frozen_fish','meat','grains','other'].map((c) => <option key={c} value={c}>{c.replaceAll('_',' ')}</option>)}
+              </select>
+            </label>
+            <label className="text-xs text-ink-600">State
+              <select value={supplierState} onChange={(e) => { setSupplierState(e.target.value); setSupplierTown(''); }} className="ml-2 rounded-xl border border-stone-300 px-3 py-2 text-sm text-ink-900">
+                <option value="">All states</option>
+                {locationOptions.states.map((s) => <option key={s} value={s}>{s}</option>)}
+              </select>
+            </label>
+            <label className="text-xs text-ink-600">Town
+              <select value={supplierTown} onChange={(e) => setSupplierTown(e.target.value)} className="ml-2 rounded-xl border border-stone-300 px-3 py-2 text-sm text-ink-900">
+                <option value="">All towns</option>
+                {locationOptions.towns.map((t) => <option key={t} value={t}>{t}</option>)}
+              </select>
+            </label>
+            <label className="text-xs text-ink-600">Sort
+              <select value={supplierSort} onChange={(e) => setSupplierSort(e.target.value as any)} className="ml-2 rounded-xl border border-stone-300 px-3 py-2 text-sm text-ink-900">
+                <option value="recent">Recently updated</option>
+                <option value="price_low">Price low to high</option>
+                <option value="price_high">Price high to low</option>
+              </select>
+            </label>
+            <Button variant="secondary" size="sm" onClick={() => { setSupplierCategory(''); setSupplierState(''); setSupplierTown(''); setSupplierSort('recent'); }}>Clear</Button>
+          </div>
+          {compareItems.length > 0 ? (
+            <div className="mt-4 overflow-x-auto rounded-2xl border border-brand-200 bg-brand-50/40 p-4">
+              <div className="flex items-center justify-between gap-3"><p className="text-sm font-semibold text-ink-900">Compare selected ({compareItems.length}/3)</p><Button size="sm" variant="ghost" onClick={() => setCompareIds([])}>Clear comparison</Button></div>
+              <table className="mt-2 min-w-full text-sm">
+                <thead className="text-left text-xs uppercase tracking-wide text-ink-500"><tr><th className="px-2 py-2">Product</th><th className="px-2 py-2">Supplier / location</th><th className="px-2 py-2">Price per unit</th><th className="px-2 py-2">Availability</th><th className="px-2 py-2">Last confirmed</th></tr></thead>
+                <tbody className="divide-y divide-stone-200">
+                  {compareItems.map((p) => <tr key={p.id}>
+                    <td className="px-2 py-2 font-medium">{p.name}</td>
+                    <td className="px-2 py-2">{p.supplier?.businessName} â€¢ {p.supplier?.town}, {p.supplier?.state}</td>
+                    <td className="px-2 py-2">â‚¦{((p.priceKobo ?? 0)/100).toLocaleString()} / {p.unit}</td>
+                    <td className="px-2 py-2">{p.availabilityStatus.replaceAll('_',' ')} â€¢ {p.quantityAvailable ?? 'â€”'}</td>
+                    <td className="px-2 py-2">{p.lastConfirmedAt ? new Date(p.lastConfirmedAt).toLocaleString() : 'Not confirmed'}</td>
+                  </tr>)}
+                </tbody>
+              </table>
+            </div>
+          ) : null}
+          {supplierLoading ? <div className="mt-6 flex items-center gap-2 text-ink-600"><Spinner className="size-5" /> Loading supplier products...</div> : null}
+          {!supplierLoading && visibleSupplierProducts.length === 0 ? (
+            <p className="mt-6 text-sm text-ink-500">No supplier products match these filters. Livestock listings above are still available.</p>
+          ) : null}
+          <div className="mt-6 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+            {visibleSupplierProducts.map((p) => {
+              const stale = !p.lastConfirmedAt || (Date.now() - new Date(p.lastConfirmedAt).getTime() > 24 * 60 * 60 * 1000);
+              return (
+                <article key={p.id} className="rounded-2xl border border-stone-200 bg-white p-5 shadow-sm">
+                  {p.images?.[0]?.url ? (
+                    <img src={p.images[0].url} alt={p.name} loading="lazy" className="mb-4 h-40 w-full rounded-xl object-cover" />
+                  ) : null}
+                  <div className="flex items-start justify-between gap-3">
+                    <div>
+                      <p className="text-xs font-semibold uppercase tracking-wide text-brand-700">{p.category.replaceAll('_', ' ')}</p>
+                      <h3 className="mt-1 text-lg font-semibold text-ink-900">{p.name}</h3>
+                      <p className="text-sm text-ink-600">{p.supplier?.businessName} â€¢ {p.supplier?.town}, {p.supplier?.state}</p>
+                    </div>
+                    <span className={`rounded-full px-2.5 py-1 text-xs font-semibold ${p.availabilityStatus === 'available' ? 'bg-emerald-50 text-emerald-700' : 'bg-amber-50 text-amber-700'}`}>
+                      {p.availabilityStatus.replaceAll('_', ' ')}
+                    </span>
+                  </div>
+                  <p className="mt-4 text-2xl font-bold text-ink-900">â‚¦{((p.priceKobo ?? 0) / 100).toLocaleString()} <span className="text-sm font-medium text-ink-500">/ {p.unit}</span></p>
+                  <p className="mt-1 text-sm text-ink-600">Qty: {p.quantityAvailable ?? 'Check availability'}</p>
+                  <p className={`mt-2 text-xs ${stale ? 'text-amber-700' : 'text-ink-500'}`}>
+                    {p.lastConfirmedAt ? `Last confirmed: ${new Date(p.lastConfirmedAt).toLocaleString()}` : 'Not recently confirmed'}
+                    {stale ? ' â€¢ confirm before ordering' : ''}
+                  </p>
+                  {p.description ? <p className="mt-3 text-sm text-ink-600">{p.description}</p> : null}
+                  <div className="mt-4 flex flex-wrap gap-2">
+                    <Link to={`/suppliers/${p.supplier?.id}`} className="inline-flex items-center rounded-xl px-3 py-2 text-sm font-semibold text-white bg-brand-600 hover:bg-brand-700">Order / view</Link>
+                    <Button size="sm" variant="secondary" onClick={() => void requestAvailability(p.id)}>Request confirmation</Button>
+                    <Button size="sm" variant={compareIds.includes(p.id) ? 'gold' : 'ghost'} onClick={() => toggleCompare(p.id)}>{compareIds.includes(p.id) ? 'Comparing' : 'Compare'}</Button>
+                  </div>
+                </article>
+              );
+            })}
+          </div>
+        </section>
 
         {error ? (
           <div className="mt-8">
@@ -378,99 +487,6 @@ export function MarketplacePage() {
           </>
         )}
 
-        <section className="mt-14 border-t border-stone-200 pt-10">
-          <div className="max-w-3xl">
-            <p className="text-sm font-semibold uppercase tracking-wide text-brand-700">Community suppliers</p>
-            <h2 className="mt-2 text-2xl font-bold text-ink-900">Fresh from local suppliers</h2>
-            <p className="mt-2 text-sm leading-relaxed text-ink-600">
-              Browse supplier-listed products by location and category. Prices show the unit clearly. Stock is confirmed by agents/suppliers — if an item looks stale, request availability confirmation before relying on it.
-            </p>
-          </div>
-          {supplierMsg ? <div className="mt-4"><Alert tone="info">{supplierMsg}</Alert></div> : null}
-          <div className="mt-6 flex flex-wrap gap-3 rounded-2xl border border-stone-200 bg-white p-4">
-            <label className="text-xs text-ink-600">Category
-              <select value={supplierCategory} onChange={(e) => setSupplierCategory(e.target.value)} className="ml-2 rounded-xl border border-stone-300 px-3 py-2 text-sm text-ink-900">
-                <option value="">All categories</option>
-                {['livestock','frozen_poultry','frozen_fish','meat','grains','other'].map((c) => <option key={c} value={c}>{c.replaceAll('_',' ')}</option>)}
-              </select>
-            </label>
-            <label className="text-xs text-ink-600">State
-              <select value={supplierState} onChange={(e) => { setSupplierState(e.target.value); setSupplierTown(''); }} className="ml-2 rounded-xl border border-stone-300 px-3 py-2 text-sm text-ink-900">
-                <option value="">All states</option>
-                {locationOptions.states.map((s) => <option key={s} value={s}>{s}</option>)}
-              </select>
-            </label>
-            <label className="text-xs text-ink-600">Town
-              <select value={supplierTown} onChange={(e) => setSupplierTown(e.target.value)} className="ml-2 rounded-xl border border-stone-300 px-3 py-2 text-sm text-ink-900">
-                <option value="">All towns</option>
-                {locationOptions.towns.map((t) => <option key={t} value={t}>{t}</option>)}
-              </select>
-            </label>
-            <label className="text-xs text-ink-600">Sort
-              <select value={supplierSort} onChange={(e) => setSupplierSort(e.target.value as any)} className="ml-2 rounded-xl border border-stone-300 px-3 py-2 text-sm text-ink-900">
-                <option value="recent">Recently updated</option>
-                <option value="price_low">Price low to high</option>
-                <option value="price_high">Price high to low</option>
-              </select>
-            </label>
-            <Button variant="secondary" size="sm" onClick={() => { setSupplierCategory(''); setSupplierState(''); setSupplierTown(''); setSupplierSort('recent'); }}>Clear</Button>
-          </div>
-          {compareItems.length > 0 ? (
-            <div className="mt-4 overflow-x-auto rounded-2xl border border-brand-200 bg-brand-50/40 p-4">
-              <div className="flex items-center justify-between gap-3"><p className="text-sm font-semibold text-ink-900">Compare selected ({compareItems.length}/3)</p><Button size="sm" variant="ghost" onClick={() => setCompareIds([])}>Clear comparison</Button></div>
-              <table className="mt-2 min-w-full text-sm">
-                <thead className="text-left text-xs uppercase tracking-wide text-ink-500"><tr><th className="px-2 py-2">Product</th><th className="px-2 py-2">Supplier / location</th><th className="px-2 py-2">Price per unit</th><th className="px-2 py-2">Availability</th><th className="px-2 py-2">Last confirmed</th></tr></thead>
-                <tbody className="divide-y divide-stone-200">
-                  {compareItems.map((p) => <tr key={p.id}>
-                    <td className="px-2 py-2 font-medium">{p.name}</td>
-                    <td className="px-2 py-2">{p.supplier?.businessName} • {p.supplier?.town}, {p.supplier?.state}</td>
-                    <td className="px-2 py-2">₦{((p.priceKobo ?? 0)/100).toLocaleString()} / {p.unit}</td>
-                    <td className="px-2 py-2">{p.availabilityStatus.replaceAll('_',' ')} • {p.quantityAvailable ?? '—'}</td>
-                    <td className="px-2 py-2">{p.lastConfirmedAt ? new Date(p.lastConfirmedAt).toLocaleString() : 'Not confirmed'}</td>
-                  </tr>)}
-                </tbody>
-              </table>
-            </div>
-          ) : null}
-          {supplierLoading ? <div className="mt-6 flex items-center gap-2 text-ink-600"><Spinner className="size-5" /> Loading supplier products...</div> : null}
-          {!supplierLoading && visibleSupplierProducts.length === 0 ? (
-            <p className="mt-6 text-sm text-ink-500">No supplier products match these filters. Livestock listings above are still available.</p>
-          ) : null}
-          <div className="mt-6 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-            {visibleSupplierProducts.map((p) => {
-              const stale = !p.lastConfirmedAt || (Date.now() - new Date(p.lastConfirmedAt).getTime() > 24 * 60 * 60 * 1000);
-              return (
-                <article key={p.id} className="rounded-2xl border border-stone-200 bg-white p-5 shadow-sm">
-                  {p.images?.[0]?.url ? (
-                    <img src={p.images[0].url} alt={p.name} loading="lazy" className="mb-4 h-40 w-full rounded-xl object-cover" />
-                  ) : null}
-                  <div className="flex items-start justify-between gap-3">
-                    <div>
-                      <p className="text-xs font-semibold uppercase tracking-wide text-brand-700">{p.category.replaceAll('_', ' ')}</p>
-                      <h3 className="mt-1 text-lg font-semibold text-ink-900">{p.name}</h3>
-                      <p className="text-sm text-ink-600">{p.supplier?.businessName} • {p.supplier?.town}, {p.supplier?.state}</p>
-                    </div>
-                    <span className={`rounded-full px-2.5 py-1 text-xs font-semibold ${p.availabilityStatus === 'available' ? 'bg-emerald-50 text-emerald-700' : 'bg-amber-50 text-amber-700'}`}>
-                      {p.availabilityStatus.replaceAll('_', ' ')}
-                    </span>
-                  </div>
-                  <p className="mt-4 text-2xl font-bold text-ink-900">₦{((p.priceKobo ?? 0) / 100).toLocaleString()} <span className="text-sm font-medium text-ink-500">/ {p.unit}</span></p>
-                  <p className="mt-1 text-sm text-ink-600">Qty: {p.quantityAvailable ?? 'Check availability'}</p>
-                  <p className={`mt-2 text-xs ${stale ? 'text-amber-700' : 'text-ink-500'}`}>
-                    {p.lastConfirmedAt ? `Last confirmed: ${new Date(p.lastConfirmedAt).toLocaleString()}` : 'Not recently confirmed'}
-                    {stale ? ' • confirm before ordering' : ''}
-                  </p>
-                  {p.description ? <p className="mt-3 text-sm text-ink-600">{p.description}</p> : null}
-                  <div className="mt-4 flex flex-wrap gap-2">
-                    <Link to={`/suppliers/${p.supplier?.id}`} className="inline-flex items-center rounded-xl px-3 py-2 text-sm font-semibold text-white bg-brand-600 hover:bg-brand-700">Order / view</Link>
-                    <Button size="sm" variant="secondary" onClick={() => void requestAvailability(p.id)}>Request confirmation</Button>
-                    <Button size="sm" variant={compareIds.includes(p.id) ? 'gold' : 'ghost'} onClick={() => toggleCompare(p.id)}>{compareIds.includes(p.id) ? 'Comparing' : 'Compare'}</Button>
-                  </div>
-                </article>
-              );
-            })}
-          </div>
-        </section>
       </div>
     </div>
   );
