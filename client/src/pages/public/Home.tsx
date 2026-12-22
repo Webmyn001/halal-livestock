@@ -1,4 +1,4 @@
-import { Link } from 'react-router-dom';
+﻿import { Link } from 'react-router-dom';
 import { Button } from '../../components/common/Button';
 import { useAuth } from '../../hooks/useAuth';
 import { dashboardPath } from '../../components/layout/Navbar';
@@ -15,14 +15,14 @@ const CATEGORIES = [
   },
   {
     name: 'Frozen Poultry',
-    image: 'https://images.unsplash.com/photo-1607623814075-e51df1bdc82f?auto=format&fit=crop&w=900&q=80',
+    image: '/images/frozen-poultry.jpg',
     alt: 'Fresh poultry prepared for cold-chain handling',
     body: 'Whole chicken, parts and cartons listed by confirmed suppliers with clear unit pricing.',
     note: 'Phased rollout',
   },
   {
     name: 'Frozen Fish',
-    image: 'https://images.unsplash.com/photo-1519708227418-c8fd9a32b7a2?auto=format&fit=crop&w=900&q=80',
+    image: '/images/frozen-fish.jpg',
     alt: 'Fresh fish on ice at a market',
     body: 'Frozen fish sourced through onboarded suppliers. Stock is shown only when confirmed.',
     note: 'Phased rollout',
@@ -45,7 +45,7 @@ const STEPS = [
 ];
 
 const SUPPLIER_POINTS = [
-  'No supplier self-serve account needed — a HalalLivestock field agent registers and manages your listings.',
+  'No supplier self-serve account needed â€” a HalalLivestock field agent registers and manages your listings.',
   'Your business profile, products, and bank details are handled separately for accuracy and safety.',
   'Stock is updated by the assigned agent so buyers see clear availability and price per unit.',
 ];
@@ -180,8 +180,8 @@ export function HomePage() {
       <section className="page-shell grid items-center gap-12 py-20 lg:grid-cols-2">
         <div className="overflow-hidden rounded-card shadow-lift">
           <img
-            src="https://images.unsplash.com/photo-1488459716781-31db52582fe9?auto=format&fit=crop&w=1200&q=80"
-            alt="Fresh food products arranged at a local market"
+            src="/images/market.jpg"
+            alt="Livestock and food products at a local market"
             loading="lazy"
             width="1200"
             height="800"
@@ -240,7 +240,7 @@ export function HomePage() {
           </div>
           <div className="overflow-hidden rounded-card shadow-lift">
             <img
-              src="https://images.unsplash.com/photo-1521791136064-7986c2920216?auto=format&fit=crop&w=1200&q=80"
+              src="/images/agent-handshake.jpg"
               alt="Business partners shaking hands after an agreement"
               loading="lazy"
               width="1200"
