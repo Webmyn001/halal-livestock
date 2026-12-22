@@ -80,7 +80,7 @@ export function HomePage() {
         <div className="absolute inset-0 bg-gradient-to-t from-brand-900 via-brand-900/85 to-brand-900/40" />
 
         <div className="page-shell relative py-24 sm:py-32">
-          <p className="eyebrow text-gold-300">Community sourcing across Nigeria, starting locally</p>
+          <p className="eyebrow text-gold-300">Community sourcing across Nigeria, starting from Ibadan</p>
           <h1 className="mt-4 max-w-4xl text-balance text-4xl font-bold leading-[1.08] text-white sm:text-5xl lg:text-6xl">
             A trusted local market for livestock and essential food supplies
           </h1>
