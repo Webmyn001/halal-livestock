@@ -49,7 +49,7 @@ export interface RegisterPayload {
   phoneNumber: string;
   password: string;
   confirmPassword: string;
-  role: Extract<UserRole, 'buyer' | 'farmer'>;
+  role: Extract<UserRole, 'buyer' | 'farmer' | 'agent'>;
 }
 
 export interface LoginPayload {

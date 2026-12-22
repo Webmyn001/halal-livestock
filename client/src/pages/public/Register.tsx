@@ -10,16 +10,16 @@ import { useAuth } from '../../hooks/useAuth';
 import { ApiRequestError } from '../../services/apiClient';
 import type { UserRole } from '../../types';
 
-type AccountRole = Extract<UserRole, 'buyer' | 'farmer'>;
+type AccountRole = Extract<UserRole, 'buyer' | 'agent'>;
 
 const ROLE_COPY: Record<AccountRole, { label: string; blurb: string }> = {
   buyer: {
     label: 'I am buying',
-    blurb: 'Wholesalers, butchers, restaurants, caterers and households.',
+    blurb: 'Households, restaurants, caterers and businesses sourcing from verified local suppliers.',
   },
-  farmer: {
-    label: 'I am a farmer',
-    blurb: 'Raising rabbits, poultry or sheep near Ibadan.',
+  agent: {
+    label: 'I am a field agent',
+    blurb: 'Onboard suppliers, collect signed forms, and manage stock updates within your assigned area.',
   },
 };
 
@@ -62,7 +62,7 @@ export function RegisterPage() {
   return (
     <AuthShell
       title="Create your account"
-      caption="Free to register, free to list and free to message. We earn only when an order completes."
+      caption="Buyers can order from verified suppliers. Field agents onboard suppliers and manage stock. Supplier accounts are created by approved agents/admins."
     >
       <form onSubmit={handleSubmit} className="space-y-5">
         {error && error.fieldErrors.length === 0 ? <Alert tone="error">{error.message}</Alert> : null}

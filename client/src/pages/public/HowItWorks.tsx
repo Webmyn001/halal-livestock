@@ -4,43 +4,44 @@ import { Button } from '../../components/common/Button';
 
 const STEPS = [
   {
-    title: 'Browse verified livestock',
-    body: 'Explore sheep, goats, poultry, and rabbits from verified farm producers. View clear photos, transparent pricing, and distinct categories for live stock and halal-processed cuts. Any listing currently in progress or sold is tagged boldly so you never order unavailable stock.',
+    title: 'Supplier is onboarded by a field agent',
+    body: 'A HalalLivestock-approved field agent registers the supplier physically, captures business details, and uploads a signed registration/authorisation form. Admin reviews and approves the supplier before products go live.',
   },
   {
-    title: 'Pay securely — funds held in escrow',
-    body: 'Checkout securely through Paystack. Your payment is held safely in escrow by Halal Livestocks under our Buyer Protection terms. The farmer sees the order is funded, but funds are never disbursed until you inspect and accept your consignment.',
+    title: 'Products are listed with clear unit prices',
+    body: 'The assigned agent manages product listings and stock updates for the supplier. Buyers see business name, location, price per unit, quantity/availability, and last confirmation time.',
   },
   {
-    title: 'Coordinate delivery in in-app chat',
-    body: 'Communicate directly with the farmer in our real-time chat. Agree on delivery timing, destination, and the delivery fee between yourselves. We are currently active in Ibadan, but delivery can extend to other states across Nigeria depending on the delivery terms agreed in chat.',
+    title: 'Buyer orders or requests availability confirmation',
+    body: 'For fresh confirmed stock, buyers can place an order directly. If stock is stale or uncertain, buyers can request availability confirmation before relying on it.',
   },
   {
-    title: 'Inspect & tap "Received" — no codes',
-    body: 'No cumbersome verification codes needed. Once your stock arrives, inspect and verify the count and condition. When satisfied, simply tap "I received the livestock" on your order page to conclude tracking and disburse the payout to the farmer.',
+    title: 'Pay through HalalLivestock checkout',
+    body: 'Buyers pay the product amount plus the HalalLivestock platform fee through checkout. Delivery/pickup is arranged separately. Any delivery pass-through collected is itemized and is not supplier settlement or agent commission.',
   },
   {
-    title: 'Report issues directly to admin',
-    body: 'If your consignment never arrives or differs significantly from what was agreed, tap "I did not receive the livestock" or report the issue. Your payment remains locked and safe with the platform while an Admin investigates fairly. If a refund is approved, order funds are returned to you (less payment gateway transaction and service fees).',
+    title: 'Confirm receipt and settle transparently',
+    body: 'After delivery/pickup, the buyer confirms receipt. Supplier payout and agent commission are processed only after successful completion, with admin oversight and audit records.',
   },
 ];
 
-const HALAL_RULES = [
-  'Live stock and halal-processed cuts are strictly segregated so buyers always know what is being delivered.',
-  'Every farmer completes identity and farm verification before receiving our verified seller badge.',
-  'Admins actively review all complaints and take down any listing that misrepresents livestock quality or origin.',
-  'Buyer funds stay locked in escrow until the customer inspects and confirms the delivery.',
+const RULES = [
+  'Suppliers do not need a self-serve platform account; approved field agents onboard and manage supplier records.',
+  'Signed physical registration forms are required before supplier activation.',
+  'Bank/payout details are private, supplier-confirmed, and verified before payout use.',
+  'Agent commissions are calculated from HalalLivestock platform fees only (never product price).',
+  'No fake listings, no guessed prices, and stale stock is not presented as guaranteed.',
 ];
 
 export function HowItWorksPage() {
   return (
     <div className="page-shell py-16 sm:py-20">
-      <p className="eyebrow">Buyer protection & marketplace guide</p>
+      <p className="eyebrow">How the marketplace works</p>
       <h1 className="mt-2 max-w-3xl text-balance text-4xl font-bold text-ink-900">
-        How Halal Livestocks works
+        Agent-assisted sourcing, built for trust
       </h1>
       <p className="mt-4 max-w-2xl text-lg leading-relaxed text-ink-500">
-        Direct trade between verified farmers and buyers with escrow protection, in-app delivery planning, and guaranteed security.
+        HalalLivestock connects buyers to verified local suppliers through approved field agents. Starting from Ibadan, with livestock now and frozen poultry/fish rolling out as stock is confirmed.
       </p>
 
       <div className="mt-14 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
@@ -61,7 +62,7 @@ export function HowItWorksPage() {
         <div>
           <h2 className="text-2xl font-bold text-ink-900">Marketplace standards</h2>
           <ul className="mt-5 space-y-3 text-sm leading-relaxed text-ink-700">
-            {HALAL_RULES.map((rule) => (
+            {RULES.map((rule) => (
               <li key={rule} className="flex gap-3">
                 <span aria-hidden="true" className="mt-2 size-1.5 shrink-0 rounded-full bg-gold-500" />
                 {rule}
@@ -71,13 +72,16 @@ export function HowItWorksPage() {
         </div>
 
         <div className="space-y-5">
-          <h2 className="text-2xl font-bold text-ink-900">How held payments & refunds work</h2>
-          <Alert tone="info" title="Your money stays safe with the platform">
-            Payments are collected securely to our platform account and held in escrow. Payouts to farmers only happen after the buyer confirms receipt of the livestock. If an issue is reported, funds remain frozen while the Admin investigates. Approved refunds are credited back via Paystack (payment processing fee and platform service fee are deducted).
+          <h2 className="text-2xl font-bold text-ink-900">Payments and protection</h2>
+          <Alert tone="info" title="Clear fees and controlled payouts">
+            Buyers pay product amount plus the HalalLivestock platform fee at checkout. Delivery is arranged separately. Supplier settlements and agent commissions are handled after successful confirmation, with admin review and audit logs.
           </Alert>
-          <div className="pt-2">
+          <div className="pt-2 flex flex-wrap gap-3">
             <Link to="/register">
-              <Button size="lg">Create a free account</Button>
+              <Button size="lg">Create account</Button>
+            </Link>
+            <Link to="/marketplace">
+              <Button size="lg" variant="secondary">Browse marketplace</Button>
             </Link>
           </div>
         </div>
